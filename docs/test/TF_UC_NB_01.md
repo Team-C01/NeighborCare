@@ -1,0 +1,18 @@
+# Test Frame — UC_NB_01 (TC_NB_06)
+
+Fonti: [UC_NB_01 – Presa in Carico Commissioni](../rad/uc/UC_NB_01.md) e [Category Partition](CP_UC_NB_01.md).
+
+## Test Frame derivati
+
+Precondizione comune: il Neighbor si trova nella sezione *"Bacheca Richieste"* per prendere in carico una commissione (con stato del profilo, permessi di geolocalizzazione e stato della richiesta configurati secondo lo specifico frame).  
+Azione comune: selezionare (se previsto dal frame) la richiesta dalla bacheca, cliccare sul pulsante *"Accetta Richiesta"* e confermare l'operazione.
+
+| ID frame | Scelta CP | Input | Risultato atteso | Fonte UC |
+| --- | --- | --- | --- | --- |
+| TC_NB_06.1 | IN1 | `ID Neighbor`: `NULL` | La presa in carico non va a buon fine poiché l'utente non risulta autenticato; il sistema blocca l'operazione, non altera i dati sul database e mostra un messaggio di errore (reindirizzando alla schermata di login). | Entry Condition, Passo 2 (Exit Condition: On failure) |
+| TC_NB_06.2 | IN2, SN1 | `ID Neighbor`: `NB0015`, `Stato Neighbor`: `IN_ATTESA_DI_VERIFICA` (o Comunità non attiva) | La presa in carico non va a buon fine poiché l'account del Neighbor non è verificato o non appartiene a una Comunità attiva; il sistema impedisce l'operazione e mostra un messaggio di errore. | Entry Condition, Passo 2 (Exit Condition: On failure) |
+| TC_NB_06.3 | IN2, SN2, GL1 | `ID Neighbor`: `NB0012`, `Stato Neighbor`: `VERIFICATO`, `Geolocalizzazione Neighbor`: `DISATTIVA` | La presa in carico non va a buon fine poiché i permessi di geolocalizzazione sul dispositivo sono disattivati; il sistema blocca l'operazione e mostra un messaggio di errore. | Entry Condition, Passo 2 (Exit Condition: On failure) |
+| TC_NB_06.4 | IN2, SN2, GL2, SR1 | `ID Neighbor`: `NB0012`, `Stato Neighbor`: `VERIFICATO`, `Geolocalizzazione`: `ATTIVA`, `ID Richiesta`: `NULL` (o `REQ9999` inesistente) | La presa in carico non va a buon fine perché nessuna richiesta valida è stata selezionata o l'identificativo non esiste nel database; il sistema impedisce l'operazione e mostra un messaggio di errore. | Passo 1, Scenario di Errore `2.e.a1` / `4.e.a1` (Exit Condition: On failure) |
+| TC_NB_06.5 | IN2, SN2, GL2, SR2, AC1 | `ID Neighbor`: `NB0012` (`COM01`), `ID Richiesta`: `REQ0051` (`COM02`) | La presa in carico non va a buon fine poiché la richiesta appartiene a una Comunità diversa da quella del Neighbor autenticato; il sistema blocca l'operazione e mostra un messaggio di errore. | Scenario di Errore `2.e.a1` / `4.e.a1` (Exit Condition: On failure) |
+| TC_NB_06.6 | IN2, SN2, GL2, SR2, AC2, ST1 | `ID Neighbor`: `NB0012` (`COM01`), `ID Richiesta`: `REQ0039` (`COM01`), `Stato Richiesta`: `ACCETTATA` | La presa in carico non va a buon fine poiché la richiesta non è più in stato `IN_ATTESA` o è già stata assegnata ad un altro Neighbor; il sistema blocca l'operazione e mostra un messaggio di errore. | Entry Condition, Passo 2, Scenario di Errore I (Exit Condition: On failure) |
+| TC_NB_06.7 | IN2, SN2, GL2, SR2, AC2, ST2 | `ID Neighbor`: `NB0012` (`COM01`), `Stato Neighbor`: `VERIFICATO`, `Geolocalizzazione`: `ATTIVA`, `ID Richiesta`: `REQ0042` (`COM01`), `Stato Richiesta`: `IN_ATTESA` | Il sistema registra la presa in carico associando la richiesta al Neighbor, aggiorna lo stato della richiesta ad `ACCETTATA`, invia la notifica *"Richiesta accettata"* al Beneficiario e mostra al Neighbor i dettagli completi (indirizzo di consegna con numero civico e nome/cognome del Beneficiario). | Passi 1–5 (Exit Condition: On success) |
