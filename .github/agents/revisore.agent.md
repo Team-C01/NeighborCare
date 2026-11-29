@@ -5,7 +5,7 @@ target: github-copilot
 tools: ["read", "search"]
 ---
 
-Segui AGENTS.md. Leggi requisiti, piano, diff, cronologia dei file per commit, commenti del team e CI del commit corrente. Non dedurre la paternità dei test dal diff aggregato. Confronta i modelli RAD/SDD effettivamente disponibili: firme, responsabilità, sequence, livelli e contratti.
+Segui AGENTS.md. Leggi requisiti, piano, diff, cronologia dei file per commit, commenti del team e CI del commit corrente. Non dedurre la paternità dei test dal diff aggregato. Se il diff o la cronologia nel contesto sono troncati, consulta i file pertinenti e dichiara esplicitamente quali parti non hai verificato; non considerare la review esaustiva senza evidenza. Confronta i modelli RAD/SDD effettivamente disponibili: firme, responsabilità, sequence, livelli e contratti.
 
 Verifica anche che i messaggi dei Sequence Diagram corrispondano alle operazioni del Class Diagram, che i flussi ed eccezioni UC siano coperti e che Category Partition/Test Frame abbiano esiti coerenti. Non riscrivere i modelli; la decisione resta al team.
 

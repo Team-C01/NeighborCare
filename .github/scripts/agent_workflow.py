@@ -20,7 +20,6 @@ PLAN_HEADER = "## Piano proposto dal Pianificatore AI"
 WRITE = {"write", "maintain", "admin"}
 TOKEN = re.compile(r"(?:github_pat_|ghp_|gho_|ghs_|sk-ant-)[A-Za-z0-9_-]{16,}")
 SHA = re.compile(r"[0-9a-f]{40}")
-MAX_PATCH = 500_000
 
 def require(condition, message):
     if not condition:
@@ -378,7 +377,7 @@ def package():
     else:
         check_scope(PHASE)
         patch = git("diff", "--cached", "--binary", "--no-ext-diff")
-        require(len(patch.encode()) <= MAX_PATCH and not TOKEN.search(patch), "Diff troppo grande o contiene credenziali")
+        require(not TOKEN.search(patch), "Diff contiene credenziali")
     (ARTIFACT / "changes.patch").write_text(patch)
     (ARTIFACT / "report.md").write_text(report)
 
@@ -491,7 +490,7 @@ def publish():
     require(report and len(report) <= 24000 and not TOKEN.search(report), "Report non valido")
     patch_path = ARTIFACT / "changes.patch"
     patch = patch_path.read_text()
-    require(len(patch.encode()) <= MAX_PATCH and not TOKEN.search(patch), "Patch non valida")
+    require(not TOKEN.search(patch), "Patch contiene credenziali")
     url = f"https://github.com/{REPO}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     issue, pr = ctx["issue"], ctx["pr"]
     if PHASE == "piano":
