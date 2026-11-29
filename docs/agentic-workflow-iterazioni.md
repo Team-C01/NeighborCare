@@ -35,6 +35,8 @@ Un errore di autenticazione Copilot, di GitHub o di disponibilità delle dipende
 
 ## Requisiti tecnici
 
+Non esiste un tetto numerico di file, righe, dimensione della patch o iterazioni imposto dal progetto. Restano validi l'ambito approvato, la separazione dei ruoli, i percorsi protetti, i controlli CI e i limiti tecnici di GitHub/Copilot (tempo, contesto, quote). Per task ampi, coordinare le dipendenze e mantenere il lavoro revisionabile; non è necessario suddividerlo per aggirare un limite di patch.
+
 Usare il secret COPILOT_GITHUB_TOKEN già configurato; non aggiungere token Claude o servizi a pagamento. La CI esegue Maven, PostgreSQL e npm; nessun token Copilot è passato al codice applicativo. I workflow agentici utilizzano una versione approvata della configurazione da main, per non richiedere un aggiornamento dei branch solo per eseguire un agente. La CI verifica il commit del branch e, alla review, il merge proposto. Non occorre un nuovo token GitHub.
 
 ## Controllo coerenza prima del codice

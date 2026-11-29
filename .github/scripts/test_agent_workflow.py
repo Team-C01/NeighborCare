@@ -32,6 +32,38 @@ class ScopeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 a.check_scope("implementazione")
 
+    def test_large_patch_and_many_files_are_allowed(self):
+        # Real Git diff: exceed the previous 500 KB cap and exercise many paths.
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.getcwd()
+            try:
+                os.chdir(tmp)
+                a.git("init", "-q")
+                a.git("config", "user.name", "Test")
+                a.git("config", "user.email", "test@example.invalid")
+                a.git("commit", "--allow-empty", "-qm", "base")
+                root = Path(tmp) / "agent-result"
+                artifact = root / "result"
+                artifact.mkdir(parents=True)
+                (root / "report.md").write_text("Modifiche di prova")
+                # Keep runner artifacts outside the staged application paths.
+                (Path(tmp) / ".git/info/exclude").write_text("agent-result/\n")
+                source = Path("frontend/src")
+                source.mkdir(parents=True)
+                for i in range(120):
+                    (source / f"Module{i}.js").write_text(("// " + "x" * 50 + "\n") * 100)
+                with patch.multiple(a, ROOT=root, ARTIFACT=artifact, PHASE="implementazione"):
+                    a.package()
+                    diff = (artifact / "changes.patch").read_text()
+                    self.assertGreater(len(diff.encode()), 500_000)
+                    self.assertEqual(len(a.check_scope("implementazione")), 120)
+                    a.git("reset", "--hard", "HEAD")
+                    a.git("apply", "--index", "--check", str(artifact / "changes.patch"))
+                    a.git("apply", "--index", str(artifact / "changes.patch"))
+                    self.assertEqual(len(a.check_scope("implementazione")), 120)
+            finally:
+                os.chdir(old)
+
     def test_linked_issue(self):
         self.assertEqual(a.linked_issue("Closes #44\nText"), 44)
         self.assertEqual(a.linked_issue("Refs #123"), 123)
@@ -152,7 +184,7 @@ class ScopeTests(unittest.TestCase):
                 REPO="Team-C01/NeighborCare"):
             (Path(tmp) / "state.json").write_text(json.dumps(a.state_for(ctx)))
             (Path(tmp) / "report.md").write_text("Implementato")
-            (Path(tmp) / "changes.patch").write_text("patch")
+            (Path(tmp) / "changes.patch").write_text("patch" * 120_000)
             def fake_git(*args):
                 return "b" * 40 + "\n" if args[:2] == ("rev-parse", "HEAD") else ""
             with patch.dict(a.os.environ, {"GITHUB_RUN_ID": "123"}), \
