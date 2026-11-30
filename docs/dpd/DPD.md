@@ -1,6 +1,8 @@
 # Design Pattern Document — NeighborCare
 
-## 2.1. Adapter
+## Adapter
+
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.1, pp. 7-8
 
 **Nome:** Adapter (Integrazione del Servizio di Intelligenza Artificiale)
 
@@ -27,11 +29,11 @@ In questo modo, l'eventuale sostituzione o aggiornamento del servizio IA esterno
 - **Adapter («Adapter») - ExternalIAAdapter** — Classe concreta che realizza **IAService** mantiene il riferimento -externalClient: ExternalIAServiceAPI, adatta l'audio in AudioPayload e trasforma tramite -mapResponseToDTO(response: RawIAResponse): DatiRichiestaDTO la risposta esterna nel DTO di dominio.
 - **Adaptee («Service») - ExternalIAServiceAPI** — Interfaccia/client del servizio esterno di Intelligenza Artificiale che espone l'operazione nativa +processAudio(payload: AudioPayload): RawIAResponse.
 
-### 2.1.1 Struttura (UML)
-
 [Diagramma UML Adapter](../modelli/dpd/adapter.puml)
 
-## 2.2. Facade
+## Facade
+
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.2, pp. 9-10
 
 **Nome:** Facade (Interazione tra *Presentation Tier* e *Application Tier*)
 
@@ -51,11 +53,11 @@ Per semplificare l'accesso alle componenti del sottosistema applicativo e ridurr
 - **Facade («Facade») - ApplicationFacade** — Classe di facciata che fornisce un'interfaccia semplificata e di alto livello verso il *Presentation Tier* e inoltra le richieste alle componenti appropriate dell'*Application Tier*.
 - **Subsystem Classes («Subsystem») - Componenti dell'Application Tier** — Insieme delle classi di logica di business e di dominio che implementano le singole operazioni del sottosistema, coordinate dalla **Facade** ma ignare del **Client**.
 
-### 2.2.1 Struttura (UML)
-
 [Diagramma UML Facade](../modelli/dpd/facade.puml)
 
-## 2.3. Singleton
+## Singleton
+
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.3, pp. 11-12
 
 **Nome:** Singleton (Gestione connessione al *Data Tier*)
 
@@ -74,11 +76,11 @@ Per garantire una singola istanza e un unico punto di accesso globale alla risor
 - **Singleton («Singleton») - DatabaseConnectionPool** — Classe che definisce un'operazione statica (*+getInstance(): DatabaseConnectionPool*) per consentire ai client di accedere alla propria istanza unica, mantiene al proprio interno un riferimento statico all'unica istanza (*-instance: DatabaseConnectionPool*) e gestisce il pool di connessioni verso **PostgreSQL**.
 - **Client («Client») - Componenti di accesso ai dati / Repository del Data Tier** — Componenti che richiedono l'accesso alle connessioni **PostgreSQL** invocando *DatabaseConnectionPool.getInstance()* anziché istanziare autonomamente nuove connessioni.
 
-### 2.3.1 Struttura (UML)
-
 [Diagramma UML Singleton](../modelli/dpd/singleton.puml)
 
-## 2.4. Strategy
+## Strategy
+
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.4, pp. 13-15
 
 **Nome:** Strategy (Validazione dei Campi di Input)
 
@@ -106,7 +108,5 @@ Per incapsulare e rendere intercambiabili i diversi algoritmi di controllo, si a
   - **PasswordValidationStrategy:** verifica che la password inserita dall'utente rispetti i requisiti minimi di sicurezza (lunghezza e composizione dei caratteri)
   - **CampoObbligatorioStrategy:** controlla che un dato testuale o documentale non sia nullo o composto da soli spazi. Esso è usato per i campi del form in Gestione Richieste, per non far inviare messaggi vuoti in Gestione Comunicazioni e per l’inserimento obbligatorio di una motivazione in Gestione Neighbor
   - **FasciaOrariaValidationStrategy:** verifica la validità formale e temporale degli intervalli orari associati a dataRitiro e dataConsegna nell'entità Richiesta. Viene usata sia nel sottosistema Gestione Richieste per impedire la creazione di commissioni con fasce orarie non valide o incoerenti che in Gestione Comunità per abbinare un Neighbor a una richiesta entro i tempo stabiliti.
-
-### 2.4.1 Struttura (UML)
 
 [Diagramma UML Strategy](../modelli/dpd/strategy.puml)
