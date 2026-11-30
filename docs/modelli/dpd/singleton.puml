@@ -3,17 +3,17 @@ skinparam classAttributeIconSize 0
 hide circle
 
 class DatabaseConnectionPool <<Singleton>> {
-  - istance: DatabaseConnectionPool
+  {static} - instance: DatabaseConnectionPool
   - pool: Pool
   --
   - DatabaseConnectionPool()
-  + getInstance(): DatabaseConnectionPool
+  {static} + getInstance(): DatabaseConnectionPool
   - getConnection(): Connection
 }
 
-class "Repository / Data Access" as Repository <<client>> {
+class "Repository / Data Access" as Repository <<Client>> {
   + eseguiOperazioneDB()
 }
 
-DatabaseConnectionPool --> Repository : <<use>>\ngetIstance()
+Repository ..> DatabaseConnectionPool : <<use>>\ngetInstance()
 @enduml

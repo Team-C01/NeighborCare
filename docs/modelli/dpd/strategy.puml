@@ -3,17 +3,17 @@ skinparam classAttributeIconSize 0
 hide circle
 
 class RegistrazioneService <<Client>> {
-  + registrazioneNeighbor(..)
+  + registrazioneNeighbor(...)
 }
 
 class ValidatoreCampo <<Context>> {
-  strategia: ValidationStrategy
+  - strategia: ValidationStrategy
   --
   + setStrategia(strategia: ValidationStrategy)
   + eseguiValidazione(valore: String): boolean
 }
 
-class ValidationStrategy <<Strategy>> {
+interface ValidationStrategy <<Strategy>> {
   + valida(valore: String): boolean
 }
 
