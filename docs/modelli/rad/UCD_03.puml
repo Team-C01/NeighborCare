@@ -1,4 +1,4 @@
-@startuml UCD_03_GestioneBeneficiario
+﻿@startuml UCD_03_GestioneBeneficiario
 
 left to right direction
 skinparam monochrome true
@@ -26,7 +26,7 @@ package "Gestione Beneficiario" {
     usecase "InviaMessaggioBeneficiario" as UC14
 }
 
-Beneficiario -- UC1 
+Beneficiario -- UC1
 Beneficiario -- UC2
 Beneficiario -- UC3
 Beneficiario -- UC4

@@ -1,4 +1,4 @@
-@startuml UCD_02_GestioneUtente
+﻿@startuml UCD_02_GestioneUtente
 
 left to right direction
 skinparam monochrome true
@@ -8,8 +8,8 @@ skinparam packageStyle folder
 actor Utente as ut
 
 package "Gestione Utente" {
-    usecase "Login" 
-    usecase "Logout" 
+    usecase "Login"
+    usecase "Logout"
 }
 
 ut -- "Login"

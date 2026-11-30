@@ -1,4 +1,4 @@
-@startuml SDD_DiagrammaArchitetturale
+﻿@startuml SDD_DiagrammaArchitetturale
 
 top to bottom direction
 skinparam linetype ortho
@@ -9,7 +9,7 @@ package "PresentationTier" {
     component "UtentiGUI" as UtentiGUI
     component "CoordinatoreGUI" as CoordinatoreGUI
     component "NeighborGUI" as NeighborGUI
-    component "ComunitàGUI" as ComunitaGUI
+    component "ComunitÃ GUI" as ComunitaGUI
     component "BeneficiarioGUI" as BeneficiarioGUI
     component "ComunicazioniGUI" as ComunicazioniGUI
     component "RichiesteGUI" as RichiesteGUI
@@ -20,7 +20,7 @@ package "ApplicationTier" {
     component "GestioneNotifica" as GestioneNotifica
     component "GestioneUtenti" as GestioneUtenti
     component "GestioneNeighbor" as GestioneNeighbor
-    component "GestioneComunità" as GestioneComunita
+    component "GestioneComunitÃ " as GestioneComunita
     component "GestioneBeneficiario" as GestioneBeneficiario
     component "GestioneComunicazione" as GestioneComunicazione
     component "GestioneRichiesta" as GestioneRichiesta
@@ -59,7 +59,7 @@ GestioneRichiesta -( IF_Notifica
 
 GestioneRichiesta --(0-- GestioneServizi
 GestioneBeneficiario --(0-- GestioneUtenti
-GestioneNotifica --(0-- NotificaRepo 
+GestioneNotifica --(0-- NotificaRepo
 GestioneUtenti --(0-- UtentiRepo
 GestioneUtenti --(0-- CoordinatoreRepo
 GestioneNeighbor --(0-- NeighborRepo

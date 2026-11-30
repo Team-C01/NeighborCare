@@ -1,4 +1,4 @@
-@startuml SD_DisattivaNeighbor
+﻿@startuml SD_DisattivaNeighbor
 
 skinparam monochrome true
 skinparam shadowing false
@@ -33,7 +33,7 @@ Neighbor --> DisattivaNeighbor_Control : stato
 deactivate Neighbor
 
 alt se stato==Disattivato
-    DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : mostraAvvisoGiàDisattivato()
+    DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : mostraAvvisoGiÃ Disattivato()
     Coordinatore -> ElencoNeighborVerificati_Boundary : tornaIndietro()
 
 else se stato==Verificato
@@ -49,7 +49,7 @@ else se stato==Verificato
         opt campo errato
             DisattivaNeighbor_Control --> FormDisattivazioneNeighbor_Boundary : mostraCampoErrato()
         end
-        
+
     end
     FormDisattivazioneNeighbor_Boundary -> DisattivaNeighbor_Control : confermaDisattivazione(idNeighbor, causale, note)
 

@@ -1,4 +1,4 @@
-@startuml prova
+﻿@startuml prova
 skinparam nodesep 80
 skinparam ranksep 80
 
@@ -59,7 +59,7 @@ enum StatoNeighbor{
     VERIFICATO
     RIFIUTATO
     DISATTIVATO
-}   
+}
 
 class Beneficiario{
     -idBeneficiario: Integer
@@ -124,7 +124,7 @@ Comunita "1" o-- "*" Beneficiario
 
 Comunita "1" -- "1" Coordinatore: gestisce
 
-Comunita "1" -- "*" Richiesta: comprende 
+Comunita "1" -- "*" Richiesta: comprende
 
 Beneficiario "1" -- "*" Richiesta: crea
 
@@ -132,14 +132,14 @@ Neighbor "0..1" -- "*" Richiesta: accetta
 
 Chat "0..1" - "1" Richiesta: contiene
 
-Messaggio "*" -* "1" Chat 
+Messaggio "*" -* "1" Chat
 
-StatoNeighbor - Neighbor: può essere
+StatoNeighbor - Neighbor: puÃ² essere
 
-StatoRichiesta - Richiesta: può essere
+StatoRichiesta - Richiesta: puÃ² essere
 
 Messaggio "0..*" - "1" UtenteRegistrato: inviato da
 
-Notifica -up- TipoNotifica: può essere
+Notifica -up- TipoNotifica: puÃ² essere
 
 @enduml
