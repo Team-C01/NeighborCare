@@ -1,0 +1,27 @@
+@startuml
+skinparam classAttributeIconSize 0
+hide circle
+
+class RichiestaService <<client>> {
+  + creaRichiestaConIA(audio: byte[]): Richiesta
+}
+
+class IAService <<client Interface>> {
+  + inviaAudio(audio: byte[]): DatiRichiestaDTO
+}
+
+class ExternalIAAdapter <<Adapter>> {
+  - externalClient: ExternalIAServiceAPI
+  --
+  + inviaAudio(audio: byte[]): DatIRichiestaDTO
+  - mapResponseToDTO(response: RawIAResponse): DatiRichiestaDTO
+}
+
+class ExternalIAServiceAPI <<Service>> {
+  + processAudio(payload: AudioPayload): RawIAResponse
+}
+
+RichiestaService --> IAService : usa
+IAService <|.. ExternalIAAdapter : implementa
+ExternalIAAdapter o--> ExternalIAServiceAPI : incapsula
+@enduml

@@ -1,0 +1,50 @@
+@startuml
+skinparam classAttributeIconSize 0
+hide circle
+
+class Boundary <<Client>> {
+  + gestisciInterazioneUtente()
+}
+
+class ApplicationFacade <<Facade>> {
+  - loginService: LoginService
+  - neighborService: NeighborService
+  - richiestaService: RichiestaService
+  - notificaService: NotificaService
+  --
+  + effettuaLogin(email: String, password: String): Utente
+  + creaRichiesta(dati: DatiRichiestaDTO): Richiesta
+  + presaInCaricoRichiesta(idRichiesta: int, idNeighbor: int): boolean
+  + attivaNeighbor(idNeighbor: int): boolean
+}
+
+class LoginService <<Subsystem>> {
+  + effettuaLogin(email: String, password: String): Utente
+  + effettuaLogout()
+}
+
+class NeighborService <<Subsystem>> {
+  + attivaNeighbor(idNeighbor: int): boolean
+  + disattivaNeighbor(idNeighbor: int): boolean
+}
+
+class RichiestaService <<Subsystem>> {
+  + creaRichiesta(dati: DatiRichiestDTO): Richiesta
+  + presaInCaricoRichiesta(idRichiesta: int, idNeighbor: int): booletan
+}
+
+class NotificaService <<Subsystem>> {
+  + creaNotifica(tipo: TipoNotifica): Notifica
+  + inviaNotifica(notifica: Notifica)
+}
+
+Boundary --> ApplicationFacade : udsa
+
+ApplicationFacade --> LoginService
+ApplicationFacade --> NeighborService
+ApplicationFacade --> RichiestaService
+ApplicationFacade --> NotificaService
+
+NeighborService ..> NotificaService : <<use>>
+RichiestaService ..> NotificaService : <<use>>
+@enduml

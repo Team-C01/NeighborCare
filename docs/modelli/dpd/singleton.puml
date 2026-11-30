@@ -1,0 +1,19 @@
+@startuml
+skinparam classAttributeIconSize 0
+hide circle
+
+class DatabaseConnectionPool <<Singleton>> {
+  - istance: DatabaseConnectionPool
+  - pool: Pool
+  --
+  - DatabaseConnectionPool()
+  + getInstance(): DatabaseConnectionPool
+  - getConnection(): Connection
+}
+
+class "Repository / Data Access" as Repository <<client>> {
+  + eseguiOperazioneDB()
+}
+
+DatabaseConnectionPool --> Repository : <<use>>\ngetIstance()
+@enduml

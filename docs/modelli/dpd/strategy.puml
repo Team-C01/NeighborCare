@@ -1,0 +1,43 @@
+@startuml
+skinparam classAttributeIconSize 0
+hide circle
+
+class RegistrazioneService <<Client>> {
+  + registrazioneNeighbor(..)
+}
+
+class ValidatoreCampo <<Context>> {
+  strategia: ValidationStrategy
+  --
+  + setStrategia(strategia: ValidationStrategy)
+  + eseguiValidazione(valore: String): boolean
+}
+
+class ValidationStrategy <<Strategy>> {
+  + valida(valore: String): boolean
+}
+
+class EmailValidationStrategy <<ConcreteStrategy>> {
+  + valida(valore: String): boolean
+}
+
+class CampoObbligatorioStrategy <<ConcreteStrategy>> {
+  + valida(valore: String): boolean
+}
+
+class PasswordValidationStrategy <<ConcreteStrategy>> {
+  + valida(valore: String): boolean
+}
+
+class FasciaOrariaValidationStrategy <<ConcreteStrategy>> {
+  + valida(valore: String): boolean
+}
+
+RegistrazioneService --> ValidatoreCampo : configura e usa
+ValidatoreCampo o--> ValidationStrategy : delega a
+
+ValidationStrategy <|.. EmailValidationStrategy
+ValidationStrategy <|.. CampoObbligatorioStrategy
+ValidationStrategy <|.. PasswordValidationStrategy
+ValidationStrategy <|.. FasciaOrariaValidationStrategy
+@enduml
