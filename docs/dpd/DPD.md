@@ -121,7 +121,7 @@ In questo modo, l'eventuale sostituzione o aggiornamento del servizio IA esterno
 
 ### 2.1.1 Struttura (UML)
 
-*[Diagramma UML]*
+[Diagramma UML Adapter](../modelli/dpd/adapter.puml)
 
 ## 2.2. Facade
 
@@ -145,7 +145,7 @@ Per semplificare l'accesso alle componenti del sottosistema applicativo e ridurr
 
 ### 2.2.1 Struttura (UML)
 
-*[Diagramma UML]*
+[Diagramma UML Facade](../modelli/dpd/facade.puml)
 
 ## 2.3. Singleton
 
@@ -168,7 +168,7 @@ Per garantire una singola istanza e un unico punto di accesso globale alla risor
 
 ### 2.3.1 Struttura (UML)
 
-*[Diagramma UML]*
+[Diagramma UML Singleton](../modelli/dpd/singleton.puml)
 
 ## 2.4. Strategy
 
@@ -201,7 +201,7 @@ Per incapsulare e rendere intercambiabili i diversi algoritmi di controllo, si a
 
 ### 2.4.1 Struttura (UML)
 
-*[Diagramma UML]*
+[Diagramma UML Strategy](../modelli/dpd/strategy.puml)
 
 # 3. Glossario
 
