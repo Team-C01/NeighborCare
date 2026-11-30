@@ -1,6 +1,6 @@
-# Category Partition — UC_B_03 (TC_B_14)
+# Category Partition — UC_B_03
 
-Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_14`; Test Plan: `TC_B_14`), Entry Condition, passi 1–6 del flusso principale, scenario alternativo `5.a1`–`5.a3` e scenari di errore `2.e1`, `4.e1`, `4.f1`.
+Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_14`; Test Plan: `TC_B_14`).
 
 ## Parametro: Microfono
 
@@ -17,15 +17,17 @@ Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_1
 
 | ID scelta | Scelta | Dato di esempio |
 | --- | --- | --- |
-| PA1 | Flusso audio = `NULL` o vuoto (`length == 0`) `[if PM_OK] [ERROR]` | `NULL` / `byte[0]` (`0s`) |
-| PA2 | Flusso audio != `NULL` e non vuoto (`length > 0`) `[if PM_OK] [PROPERTY PA_OK]` | `audio_richiesta.wav` (`22s`) |
+| PA0 | Non applicabile (permesso microfono negato) `[Alias0]` | `N/A` |
+| PA1 | Flusso audio = `NULL` o vuoto (`length == 0`) `[ERROR]` | `NULL` (`0s`) |
+| PA2 | Flusso audio != `NULL` e non vuoto (`length > 0`) `[if PM_OK]` `[PROPERTY PA_OK]` | `"Ho bisogno di ritirare una spesa in Via Roma 12, Salerno..."` |
 
 **Categoria DA: Durata Audio**
 
 | ID scelta | Scelta | Dato di esempio |
 | --- | --- | --- |
-| DA1 | Durata > 2 minuti (`> 120s`) `[if PA_OK] [ERROR]` | `145s` (`2m 25s`) |
-| DA2 | Durata <= 2 minuti (`0s < durata <= 120s`) `[if PA_OK] [PROPERTY DA_OK]` | `22s` |
+| DA0 | Non applicabile (permesso negato o flusso audio vuoto) `[Alias0]` | `N/A` |
+| DA1 | Durata > 2 minuti (`120s`) `[ERROR]` | `135s` |
+| DA2 | Durata <= 2 minuti (`0 < durata <= 120s`) `[if PA_OK]` `[PROPERTY DA_OK]` | `18s` |
 
 ## Parametro: Servizio IA
 
@@ -33,8 +35,9 @@ Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_1
 
 | ID scelta | Scelta | Dato di esempio |
 | --- | --- | --- |
-| DS1 | Servizio IA = `NON DISPONIBILE` (errore di rete o API non raggiungibile) `[if DA_OK] [ERROR]` | `NON DISPONIBILE` (`503 Service Unavailable`) |
-| DS2 | Servizio IA = `DISPONIBILE` `[if DA_OK] [PROPERTY DS_OK]` | `DISPONIBILE` (`200 OK`) |
+| DS0 | Non applicabile (audio non acquisito o fuori durata) `[Alias0]` | `N/A` |
+| DS1 | Servizio IA = `NON DISPONIBILE` (errore di rete o API non raggiungibile) `[ERROR]` | `NON DISPONIBILE` |
+| DS2 | Servizio di IA = `DISPONIBILE` `[if DA_OK]` `[PROPERTY DS_OK]` | `DISPONIBILE` |
 
 ## Parametro: Dati Estratti (DatiRichiestaDTO)
 
@@ -42,9 +45,10 @@ Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_1
 
 | ID scelta | Scelta | Dato di esempio |
 | --- | --- | --- |
-| ED1 | Audio incomprensibile / trascrizione fallita `[if DS_OK] [ERROR]` | Rumore di fondo non intelligibile |
-| ED2 | Audio trascritto correttamente, ma uno o più campi obbligatori mancanti o non validi `[if DS_OK] [PROPERTY ED_OK]` | Trascrizione valida con `luogoConsegna = NULL` |
-| ED3 | Audio trascritto correttamente e tutti i campi obbligatori estratti e validi `[if DS_OK] [PROPERTY ED_OK]` | Tutti i campi estratti e validi (`DatiRichiestaDTO` completo) |
+| ED0 | Non applicabile (servizio IA non invocato o non disponibile) `[Alias0]` | `N/A` |
+| ED1 | Audio incomprensibile / trascrizione fallita `[ERROR]` | `Trascrizione Fallita` |
+| ED2 | Audio trascritto correttamente, ma uno o più campi obbligatori mancanti o non validi `[if DS_OK]` `[PROPERTY ED_OK]` | `Audio trascritto, ma Luogo di consegna = NULL` |
+| ED3 | Audio trascritto correttamente e tutti i campi obbligatori estratti e validi `[if DS_OK]` `[PROPERTY ED_OK]` | `Audio trascritto correttamente e tutti i campi validi` |
 
 ## Parametro: Riepilogo e Conferma
 
@@ -52,14 +56,14 @@ Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_1
 
 | ID scelta | Scelta | Dato di esempio |
 | --- | --- | --- |
-| AR1 | Modifica manuale di uno o più campi con valori non validi `[if ED_OK] [ERROR]` | `luogoConsegna = "Via Verdi"` (senza civico e città) |
-| AR2 | Modifica manuale di uno o più campi con valori validi e nuova conferma `[if ED_OK] [PROPERTY AR_OK]` | `luogoConsegna = "Via Verdi 5, Salerno"` + conferma |
-| AR3 | Conferma dei dati estratti senza modifiche `[if ED_OK] [PROPERTY AR_OK]` | Conferma diretta senza modifiche |
+| AR0 | Non applicabile (elaborazione IA non completata) `[Alias0]` | `N/A` |
+| AR1 | Modifica manuale di uno o più campi con valori non validi `[ERROR]` | `Luogo di consegna = "Via Verdi"` |
+| AR2 | Modifica manuale di uno o più campi con valori validi e nuova conferma `[if ED_OK]` | `Luogo di consegna = "Via Verdi 5, Salerno"` |
+| AR3 | Conferma dei dati estratti senza modifiche `[if ED_OK]` | `Nessuna Modifica` |
 
 **Vincoli:**
-- All'interno di ciascuna categoria le scelte sono mutuamente esclusive (`PM1` vs `PM2`; `PA1` vs `PA2`; `DA1` vs `DA2`; `DS1` vs `DS2`; `ED1` vs `ED2` vs `ED3`; `AR1` vs `AR2` vs `AR3`).
-- Le scelte marcate come `[ERROR]` (`PM1`, `PA1`, `DA1`, `DS1`, `ED1`, `AR1`) interrompono immediatamente la valutazione delle categorie successive producendo un singolo frame di errore.
-- Le categorie sono valutate in catena tramite le proprietà `[if PM_OK]`, `[if PA_OK]`, `[if DA_OK]`, `[if DS_OK]` ed `[if ED_OK]`.
-- Entrambe le scelte `ED2` ed `ED3` attivano la proprietà `[PROPERTY ED_OK]`, generando $2 \times 3 = 6$ combinazioni con la categoria `AR`. In particolare, la combinazione `ED2, AR3` (campi obbligatori mancanti o non validi confermati senza alcuna modifica) produce esito di errore in fase di convalida finale (passo 6 di `UC_B_03`).
+- Le scelte all'interno di ciascuna categoria sono mutuamente esclusive.
+- La pipeline vocale segue una dipendenza sequenziale (`PM` -> `PA` -> `DA` -> `DS` -> `ED` -> `AR`): qualsiasi condizione `[ERROR]` lungo la catena interrompe il flusso e imposta tutte le categorie successive su non applicabile (`Alias0`).
+- Quando l'elaborazione IA raggiunge la schermata di riepilogo (`ED2` o `ED3`), le scelte `AR1`, `AR2` e `AR3` sono tutte valutabili; nel caso `ED2 + AR3`, la conferma diretta senza correzioni attiva la validazione finale che blocca il salvataggio.
 
-I [Test Frame](TF_UC_B_03.md) indicano i risultati attesi per ciascuna combinazione valida.
+I [Test Frame](TF_UC_B_03.md) indicano i risultati attesi.
