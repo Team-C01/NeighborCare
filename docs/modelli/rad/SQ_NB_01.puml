@@ -14,7 +14,6 @@ Neighbor -> Richieste_Boundary : selezionaRichiesta(id)
 activate Richieste_Boundary
 
 Richieste_Boundary -> PresaInCarico_Control : richiediDettagliParzialiRichiesta(id)
-deactivate Richieste_Boundary
 activate PresaInCarico_Control
 
 PresaInCarico_Control -> Richiesta_Entity : ottieniDettagliParzialiRichiesta(id)
@@ -23,6 +22,7 @@ Richiesta_Entity -->> PresaInCarico_Control : dettagliParziali
 
 create boundary DettagliRichiesta_Boundary
 PresaInCarico_Control -->> DettagliRichiesta_Boundary : <<create>>
+deactivate Richieste_Boundary
 
 alt conferma accettazione
     Neighbor -> DettagliRichiesta_Boundary : cliccaConfermaAccettazione()
@@ -65,3 +65,4 @@ deactivate PresaInCarico_Control
 deactivate Neighbor
 
 @enduml
+

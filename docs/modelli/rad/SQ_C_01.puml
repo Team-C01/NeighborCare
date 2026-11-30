@@ -39,10 +39,18 @@ alt se stato==Disattivato
 else se stato==Verificato
     create boundary FormDisattivazioneNeighbor_Boundary
     DisattivaNeighbor_Control --> FormDisattivazioneNeighbor_Boundary : <<create>>
+    deactivate ElencoNeighborVerificati_Boundary
     activate FormDisattivazioneNeighbor_Boundary
 
     Coordinatore -> FormDisattivazioneNeighbor_Boundary : compilaMotivazione(causale, note)
     Coordinatore -> FormDisattivazioneNeighbor_Boundary : cliccaConfermaDisattivazione()
+    loop per ogni campo
+        DisattivaNeighbor_Control -> DisattivaNeighbor_Control : validaCampo()
+        opt campo errato
+            DisattivaNeighbor_Control --> FormDisattivazioneNeighbor_Boundary : mostraCampoErrato()
+        end
+        
+    end
     FormDisattivazioneNeighbor_Boundary -> DisattivaNeighbor_Control : confermaDisattivazione(idNeighbor, causale, note)
 
     DisattivaNeighbor_Control -> Neighbor : disattivaAccount(idNeighbor, causale, note)
@@ -52,10 +60,12 @@ else se stato==Verificato
         Neighbor --> DisattivaNeighbor_Control : erroreModificaStato
         deactivate Neighbor
         DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : mostraErroreModificaStato()
+        activate ElencoNeighborVerificati_Boundary
+        deactivate ElencoNeighborVerificati_Boundary
 
     else modifica stato riuscita
-        activate Neighbor
         Neighbor --> DisattivaNeighbor_Control : confermaDisattivazione
+        activate Neighbor
         DisattivaNeighbor_Control -> Neighbor : revocaPermessiAccesso(idNeighbor)
         Neighbor --> DisattivaNeighbor_Control : permessiRevocati
         deactivate Neighbor
@@ -64,9 +74,11 @@ else se stato==Verificato
         DisattivaNeighbor_Control --> Notifica : <<create>>(idNeighbor, causale, note)
 
         DisattivaNeighbor_Control --> FormDisattivazioneNeighbor_Boundary : mostraConferma()
-        destroy FormDisattivazioneNeighbor_Boundary
 
-        DisattivaNeighbor_Control -> ElencoNeighborVerificati_Boundary : aggiornaElencoNeighbor()
+        DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : aggiornaElencoNeighbor()
+        deactivate FormDisattivazioneNeighbor_Boundary
+        activate ElencoNeighborVerificati_Boundary
+        destroy FormDisattivazioneNeighbor_Boundary
     end
 end
 
