@@ -4,7 +4,7 @@ Fonti: [UC_C_02 – Disattiva Neighbor](../rad/uc/UC_C_02.md) e [Category Partit
 
 ## Test Frame (TC_C_09)
 
-Precondizione comune: il Coordinatore ha effettuato il login alla piattaforma, si trova nella sezione *"Elenco Neighbors Verificati"* e vuole disattivare l'account di un Neighbor.  
+Precondizione comune: il Coordinatore ha effettuato il login alla piattaforma, si trova nella sezione *"Elenco Neighbors Verificati"* e vuole disattivare l'account di un Neighbor.
 Azione comune: selezionare (se previsto) il profilo Neighbor `NB0012`, avviare la procedura di disattivazione, compilare (se previsto) il modulo con i dati indicati e cliccare su *"Conferma Disattivazione"*.
 
 | ID frame | Scelta CP | Input | Risultato atteso | Fonte UC |

@@ -4,7 +4,7 @@ Fonti: [UC_B_01 – CreaRichiestaForm](../rad/uc/UC_B_01.md) e [Category Partiti
 
 ## Test Frame (TC_B_02)
 
-Precondizione comune: il Beneficiario ha effettuato il login alla piattaforma, si trova nella schermata principale e seleziona la voce *"Crea nuova Richiesta"* per compilare il modulo di creazione.  
+Precondizione comune: il Beneficiario ha effettuato il login alla piattaforma, si trova nella schermata principale e seleziona la voce *"Crea nuova Richiesta"* per compilare il modulo di creazione.
 Azione comune: compilare il modulo *"Nuova Richiesta"* con i dati indicati e cliccare sul pulsante *"Conferma richiesta"*.
 
 | ID frame | Scelta CP | Input | Risultato atteso | Fonte UC |

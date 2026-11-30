@@ -4,7 +4,7 @@ Fonti: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) e [Category Partiti
 
 ## Test Frame (TC_B_14)
 
-Precondizione comune: il Beneficiario `BN0005` ha effettuato il login alla piattaforma e seleziona la voce *"Crea nuova Richiesta a voce"*.  
+Precondizione comune: il Beneficiario `BN0005` ha effettuato il login alla piattaforma e seleziona la voce *"Crea nuova Richiesta a voce"*.
 Azione comune: attivare il comando vocale, acquisire (se consentito) il flusso audio, interrompere la registrazione per avviare l'elaborazione IA e, se mostrato il riepilogo precompilato, eseguire l'azione indicata e cliccare sul pulsante *"Conferma richiesta"*.
 
 | ID frame | Scelta CP | Input | Risultato atteso | Fonte UC |

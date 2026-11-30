@@ -4,7 +4,7 @@ Fonti: [UC_B_02 – Utilizzo Chat](../rad/uc/UC_B_02.md) e [Category Partition](
 
 ## Test Frame (TC_B_15)
 
-Precondizione comune: accesso alla funzionalità di *"Chat Integrata"* associata a una richiesta.  
+Precondizione comune: accesso alla funzionalità di *"Chat Integrata"* associata a una richiesta.
 Azione comune: digitare (se previsto) il messaggio nel campo di composizione e cliccare sul pulsante *"Invia"*.
 
 | ID frame | Scelta CP | Input | Risultato atteso | Fonte UC |

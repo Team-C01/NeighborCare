@@ -4,7 +4,7 @@ Fonti: [UC_NB_01 – AccettaRichiesta](../rad/uc/UC_NB_01.md) e [Category Partit
 
 ## Test Frame (TC_NB_06)
 
-Precondizione comune: accesso alla sezione *"Bacheca Richieste"* per prendere in carico la commissione `REQ-03062027-0120`.  
+Precondizione comune: accesso alla sezione *"Bacheca Richieste"* per prendere in carico la commissione `REQ-03062027-0120`.
 Azione comune: selezionare (se previsto) la richiesta e cliccare sul pulsante *"Accetta Richiesta"*.
 
 | ID frame | Scelta CP | Input | Risultato atteso | Fonte UC |
