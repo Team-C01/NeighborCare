@@ -31,6 +31,7 @@ class UtenteRegistrato{
     -indirizzo: String
     -email: String
     -passwordHash: String
+    +cercaNeighbor(nome: String): Integer
 }
 
 class Comunita{
@@ -52,6 +53,9 @@ class Neighbor{
     +verifica(): boolean
     +rifiuta(): boolean
     +disattiva(): boolean
+    +verificaStato(idNeighbor: Integer): StatoNeighbor
+    +disattivaAccount(idNeighbor: Integer, causale: String, note: String): boolean
+    end note
 }
 
 enum StatoNeighbor{
@@ -88,6 +92,11 @@ class Richiesta{
     +segnalaRitiro(): boolean
     +segnalaConsegna(): boolean
     +segnalaCompletamento(): boolean
+    +ottieniDettagliParzialiRichiesta(idRichiesta: Integer): Richiesta
+    +assegnaRichiesta(idRichiesta: Integer, idNeighbor: Integer): boolean
+    +impostaStatoAccettato(idRichiesta: Integer): boolean
+    +ottieniDettagliCompleti(idRichiesta: Integer): Richiesta
+    +creaRichiesta(richiesta: Richiesta): Richiesta
 }
 
 enum StatoRichiesta{
