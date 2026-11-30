@@ -74,4 +74,3 @@ GestioneRichiesta --(0-- RichiestaRepo
 NotificaGUI -[hidden]down-> GestioneNotifica
 GestioneNotifica -[hidden]down-> NotificaRepo
 @enduml
-
