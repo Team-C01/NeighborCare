@@ -52,4 +52,4 @@
 - [Dipendenze dei sottosistemi SDD](../../modelli/sdd/diagrammaSottosistemi.puml): organizzazione logica e dipendenze tra `Gestione Richieste`, `Gestione Comunità` e `Gestione Beneficiario`.
 - [Deployment Diagram SDD](../../modelli/sdd/deploymentDiagram.puml): architettura di deployment dei componenti.
 - [Architettura a tre livelli SDD](../../modelli/sdd/diagrammaArchitetturale.puml): suddivisione logica tra `RichiesteGUI`, `GestioneRichiesta` e `RichiestaRepository`.
-- [Testing](../../modelli): 
+- [Testing](../../modelli):
