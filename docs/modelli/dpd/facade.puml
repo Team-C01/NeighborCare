@@ -29,8 +29,8 @@ class NeighborService <<Subsystem>> {
 }
 
 class RichiestaService <<Subsystem>> {
-  + creaRichiesta(dati: DatiRichiestDTO): Richiesta
-  + presaInCaricoRichiesta(idRichiesta: int, idNeighbor: int): booletan
+  + creaRichiesta(dati: DatiRichiestaDTO): Richiesta
+  + presaInCaricoRichiesta(idRichiesta: int, idNeighbor: int): boolean
 }
 
 class NotificaService <<Subsystem>> {

@@ -13,7 +13,7 @@ class IAService <<client Interface>> {
 class ExternalIAAdapter <<Adapter>> {
   - externalClient: ExternalIAServiceAPI
   --
-  + inviaAudio(audio: byte[]): DatIRichiestaDTO
+  + inviaAudio(audio: byte[]): DatiRichiestaDTO
   - mapResponseToDTO(response: RawIAResponse): DatiRichiestaDTO
 }
 
