@@ -2,7 +2,7 @@
 
 ## Adapter
 
-**Fonti:** DPD (v1.0 - 25/11/2026), §2.1, pp. 7-8
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.1, pp. 7-8; SDD (v1.0 - 23/11/2026) §3.2 (*Gestione Richieste*, *Gestione Servizi Esterni*), p. 10; §3.2.1, p. 11; §3.2.2 (`RichiestaService`, `IAService`), p. 12; §3.3.1 (*API esterna*), p. 15
 
 **Nome:** Adapter (Integrazione del Servizio di Intelligenza Artificiale)
 
@@ -33,7 +33,7 @@ In questo modo, l'eventuale sostituzione o aggiornamento del servizio IA esterno
 
 ## Facade
 
-**Fonti:** DPD (v1.0 - 25/11/2026), §2.2, pp. 9-10
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.2, pp. 9-10; SDD (v1.0 - 23/11/2026), §3.1 (*Presentation Tier* e *Application Tier*), p. 10; §3.2.2, pp. 11-12; §3.2.3, p. 13; §3.3 e §3.3.1 (*Progressive Web App* e *Business Logic*), p. 15
 
 **Nome:** Facade (Interazione tra *Presentation Tier* e *Application Tier*)
 
@@ -57,7 +57,7 @@ Per semplificare l'accesso alle componenti del sottosistema applicativo e ridurr
 
 ## Singleton
 
-**Fonti:** DPD (v1.0 - 25/11/2026), §2.3, pp. 11-12
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.3, pp. 11-12; SDD (v1.0 - 23/11/2026), §3.1 (*Data Tier*), p. 10; §3.2.3 (*Repository* del *Data Tier*), p. 14; §3.3 e §3.3.1 (*JDBC* e *PostgreSQL*), p. 15; §4.1 (*Gestione dei dati persistenti*), p. 16
 
 **Nome:** Singleton (Gestione connessione al *Data Tier*)
 
@@ -80,11 +80,11 @@ Per garantire una singola istanza e un unico punto di accesso globale alla risor
 
 ## Strategy
 
-**Fonti:** DPD (v1.0 - 25/11/2026), §2.4, pp. 13-15
+**Fonti:** DPD (v1.0 - 25/11/2026), §2.4, pp. 13-15; SDD (v1.0 - 23/11/2026), §3.2 (*Gestione Utenti*, *Gestione Neighbor*, *Gestione Comunità*, *Gestione Richieste*, *Gestione Comunicazione*), p. 10; §3.2.2 (`RegistrazioneService`, `NeighborService`, `ComunitaService`, `RichiestaService`, `MessaggioService`), pp. 11-12; §4.2 (`UtenteRegistrato`, `Neighbor`, `Messaggio`, `Richiesta`), p. 17
 
 **Nome:** Strategy (Validazione dei Campi di Input)
 
-**Tipologia:** **Pattern** **Comportamentale** *(Object Strategy, basato su composizione)*
+**Tipologia:** **Pattern** **Comportamentale** *(Object Strategy, basato su aggregazione)*
 
 **Problema e motivazione**
 

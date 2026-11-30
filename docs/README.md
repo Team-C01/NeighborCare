@@ -23,7 +23,7 @@ I file con `XX`/`YY` e `modelli/sdd/class.puml` contengono **esempi inventati**,
 | Adapter | [modelli/dpd/adapter.puml](modelli/dpd/adapter.puml) | DPD §2.1, pp. 8 |
 | Facade | [modelli/dpd/facade.puml](modelli/dpd/facade.puml) | DPD §2.2, pp. 10 |
 | Singleton | [modelli/dpd/singleton.puml](modelli/dpd/singleton.puml) | DPD §2.3, pp. 12 |
-| Strategy | [modelli/dpd/strategy.puml](modelli/dpd/singleton.puml) | DPD §2.4, pp. 15 |
+| Strategy | [modelli/dpd/strategy.puml](modelli/dpd/strategy.puml) | DPD §2.4, pp. 15 |
 
 PDF originali: [RAD](rad/C01_RAD.pdf) e [SDD](sdd/C01_SDD.pdf), adottati come baseline definitiva dei PM: [decisione](../AGENTS.md). Non copiare pagine dei PDF in Markdown: citare la fonte e produrre file testuali separati soltanto quando verificati dal team. I mockup restano consultabili nel RAD §3.11, pp. 75–84: non sono sostituiti dai Navigational Path.
 

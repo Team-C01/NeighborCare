@@ -38,7 +38,7 @@ class NotificaService <<Subsystem>> {
   + inviaNotifica(notifica: Notifica)
 }
 
-Boundary --> ApplicationFacade : udsa
+Boundary --> ApplicationFacade : usa
 
 ApplicationFacade --> LoginService
 ApplicationFacade --> NeighborService
