@@ -21,6 +21,7 @@ import it.unisa.neighborcare.model.dao.MessaggioDAO;
 import it.unisa.neighborcare.model.dao.NeighborDAO;
 import it.unisa.neighborcare.model.dao.NotificaDAO;
 import it.unisa.neighborcare.model.dao.RichiestaDAO;
+import it.unisa.neighborcare.model.dao.UtenteRegistratoDAO;
 import it.unisa.neighborcare.model.entity.Beneficiario;
 import it.unisa.neighborcare.model.entity.Chat;
 import it.unisa.neighborcare.model.entity.Comunita;
@@ -66,6 +67,9 @@ class NeighborCareDatabaseIntegrationTest {
 
     @Autowired
     private CoordinatoreDAO coordinatoreDAO;
+
+    @Autowired
+    private UtenteRegistratoDAO utenteRegistratoDAO;
 
     @Autowired
     private RichiestaDAO richiestaDAO;
@@ -169,6 +173,58 @@ class NeighborCareDatabaseIntegrationTest {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void recuperaUtentiERuoliTramiteEmailEIdUtente() {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("community-integration"));
+
+        Neighbor neighbor = nuovoNeighbor(idComunita);
+        int idNeighbor = neighborDAO.inserisci(neighbor);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Coordinatore coordinatore = nuovoCoordinatore(idComunita);
+        int idCoordinatore = coordinatoreDAO.inserisci(coordinatore);
+
+        Neighbor neighborPersistito = neighborDAO.trovaPerIdUtente(idNeighbor).orElseThrow();
+        assertEquals(
+                idNeighbor,
+                utenteRegistratoDAO.trovaPerEmail(neighbor.getEmail()).orElseThrow().getIdUtente()
+        );
+        assertEquals(idNeighbor, neighborPersistito.getIdUtente());
+        assertEquals(idComunita, neighborPersistito.getIdComunita());
+        assertEquals(StatoNeighbor.VERIFICATO, neighborPersistito.getStatoNeighbor());
+
+        Beneficiario beneficiarioPersistito =
+                beneficiarioDAO.trovaPerIdUtente(idBeneficiario).orElseThrow();
+        assertEquals(
+                idBeneficiario,
+                utenteRegistratoDAO.trovaPerEmail(beneficiario.getEmail()).orElseThrow().getIdUtente()
+        );
+        assertEquals(idBeneficiario, beneficiarioPersistito.getIdUtente());
+        assertEquals(idComunita, beneficiarioPersistito.getIdComunita());
+
+        Coordinatore coordinatorePersistito =
+                coordinatoreDAO.trovaPerIdUtente(idCoordinatore).orElseThrow();
+        assertEquals(
+                idCoordinatore,
+                utenteRegistratoDAO.trovaPerEmail(coordinatore.getEmail()).orElseThrow().getIdUtente()
+        );
+        assertEquals(idCoordinatore, coordinatorePersistito.getIdUtente());
+        assertEquals(idComunita, coordinatorePersistito.getIdComunita());
+
+        assertTrue(neighborDAO.disattiva(neighbor.getCodiceNeighbor(), "Motivo sintetico"));
+        assertEquals(
+                StatoNeighbor.DISATTIVATO,
+                neighborDAO.trovaPerIdUtente(idNeighbor).orElseThrow().getStatoNeighbor()
+        );
+
+        assertTrue(utenteRegistratoDAO.trovaPerEmail("missing-integration@example.test").isEmpty());
+        assertTrue(neighborDAO.trovaPerIdUtente(-1).isEmpty());
+        assertTrue(beneficiarioDAO.trovaPerIdUtente(-1).isEmpty());
+        assertTrue(coordinatoreDAO.trovaPerIdUtente(-1).isEmpty());
     }
 
     @Test
