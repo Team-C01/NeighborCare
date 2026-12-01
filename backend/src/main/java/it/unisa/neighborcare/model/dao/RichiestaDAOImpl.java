@@ -122,7 +122,9 @@ public class RichiestaDAOImpl implements RichiestaDAO {
         StatoRichiesta... statiPrecedenti
     ) {
         String parametriStati = String.join(", ", Collections.nCopies(statiPrecedenti.length, "?"));
-        String sql = "UPDATE richiesta SET stato = ? WHERE id_richiesta = ? AND stato IN (" + parametriStati + ")";
+        String assegnazioneNeighbor = stato == StatoRichiesta.IN_ATTESA ? ", id_neighbor = NULL" : "";
+        String sql = "UPDATE richiesta SET stato = ?" + assegnazioneNeighbor
+            + " WHERE id_richiesta = ? AND stato IN (" + parametriStati + ")";
         List<Object> parametri = new ArrayList<>(statiPrecedenti.length + 2);
         parametri.add(stato.name());
         parametri.add(idRichiesta);
