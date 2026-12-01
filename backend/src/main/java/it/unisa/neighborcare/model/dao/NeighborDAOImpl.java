@@ -1,0 +1,91 @@
+package it.unisa.neighborcare.model.dao;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import it.unisa.neighborcare.model.entity.Neighbor;
+import it.unisa.neighborcare.model.entity.StatoNeighbor;
+import it.unisa.neighborcare.model.entity.UtenteRegistrato;
+
+@Repository
+public class NeighborDAOImpl implements NeighborDAO {
+    private final JdbcTemplate jdbcTemplate;
+    private final UtenteRegistratoDAO utenteRegistratoDAO;
+
+    public NeighborDAOImpl(JdbcTemplate jdbcTemplate, UtenteRegistratoDAO utenteRegistratoDAO) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.utenteRegistratoDAO = utenteRegistratoDAO;
+    }
+
+    @Override
+    @Transactional
+    public int inserisci(Neighbor neighbor) {
+        int idUtente = utenteRegistratoDAO.inserisci(neighbor);
+        jdbcTemplate.update(
+            "INSERT INTO neighbor(id_utente, codice_neighbor, stato_neighbor, tipo_documento, codice_documento, immagine_documento, motivo_disattivazione, id_comunita) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            idUtente,
+            neighbor.getCodiceNeighbor(),
+            neighbor.getStatoNeighbor().name(),
+            neighbor.getTipoDocumento(),
+            neighbor.getCodiceDocumento(),
+            neighbor.getImmagineDocumento(),
+            neighbor.getMotivoDisattivazione(),
+            neighbor.getIdComunita()
+        );
+        return idUtente;
+    }
+
+    @Override
+    public Optional<Neighbor> trovaPerCodice(String codiceNeighbor) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.codice_neighbor = ?",
+            rs -> rs.next() ? Optional.of(mappaNeighbor(rs)) : Optional.empty(),
+            codiceNeighbor
+        );
+    }
+
+    @Override
+    public boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato) {
+        return jdbcTemplate.update(
+            "UPDATE neighbor SET stato_neighbor = ? WHERE codice_neighbor = ?",
+            stato.name(),
+            codiceNeighbor
+        ) == 1;
+    }
+
+    @Override
+    public boolean disattiva(String codiceNeighbor, String motivoDisattivazione) {
+        return jdbcTemplate.update(
+            "UPDATE neighbor SET stato_neighbor = ?, motivo_disattivazione = ? WHERE codice_neighbor = ?",
+            StatoNeighbor.DISATTIVATO.name(),
+            motivoDisattivazione,
+            codiceNeighbor
+        ) == 1;
+    }
+
+    private Neighbor mappaNeighbor(ResultSet rs) throws SQLException {
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(rs.getInt("id_utente"));
+        neighbor.setNome(rs.getString("nome"));
+        neighbor.setCognome(rs.getString("cognome"));
+        if (rs.getDate("data_nascita") != null) {
+            neighbor.setDataNascita(rs.getDate("data_nascita").toLocalDate());
+        }
+        neighbor.setIndirizzo(rs.getString("indirizzo"));
+        neighbor.setEmail(rs.getString("email"));
+        neighbor.setPasswordHash(rs.getString("password_hash"));
+        neighbor.setCodiceNeighbor(rs.getString("codice_neighbor"));
+        neighbor.setStatoNeighbor(StatoNeighbor.valueOf(rs.getString("stato_neighbor")));
+        neighbor.setTipoDocumento(rs.getString("tipo_documento"));
+        neighbor.setCodiceDocumento(rs.getString("codice_documento"));
+        neighbor.setImmagineDocumento(rs.getBytes("immagine_documento"));
+        neighbor.setMotivoDisattivazione(rs.getString("motivo_disattivazione"));
+        neighbor.setIdComunita(rs.getInt("id_comunita"));
+        return neighbor;
+    }
+}
