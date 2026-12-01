@@ -122,9 +122,19 @@ class NeighborCareDatabaseIntegrationTest {
         chat.setIdRichiesta(idRichiesta);
         int idChat = chatDAO.crea(chat);
         assertEquals(idRichiesta, chatDAO.trovaPerRichiesta(idRichiesta).orElseThrow().getIdRichiesta());
-        assertThrows(DataIntegrityViolationException.class, () -> {
+        assertConstraintViolationInNewTransaction(() -> {
+            Comunita comunitaDuplicata = nuovaComunita("duplicate-chat-integration");
+            int idComunitaDuplicata = comunitaDAO.inserisci(comunitaDuplicata);
+            Beneficiario beneficiarioDuplicato = nuovoBeneficiario(idComunitaDuplicata);
+            int idBeneficiarioDuplicato = beneficiarioDAO.inserisci(beneficiarioDuplicato);
+            Richiesta richiestaDuplicata = nuovaRichiesta(idComunitaDuplicata, idBeneficiarioDuplicato);
+            int idRichiestaDuplicata = richiestaDAO.crea(richiestaDuplicata);
+
+            Chat primaChat = new Chat();
+            primaChat.setIdRichiesta(idRichiestaDuplicata);
+            chatDAO.crea(primaChat);
             Chat duplicata = new Chat();
-            duplicata.setIdRichiesta(idRichiesta);
+            duplicata.setIdRichiesta(idRichiestaDuplicata);
             chatDAO.crea(duplicata);
         });
 
@@ -151,22 +161,24 @@ class NeighborCareDatabaseIntegrationTest {
 
     @Test
     void applicaVincoliDiStatoUnicitaERollbackTransazionale() {
-        Comunita comunitaVincolo = nuovaComunita("state-constraint-integration");
-        int idComunitaVincolo = comunitaDAO.inserisci(comunitaVincolo);
+        assertConstraintViolationInNewTransaction(() -> {
+            Comunita comunitaVincolo = nuovaComunita("state-constraint-integration");
+            int idComunitaVincolo = comunitaDAO.inserisci(comunitaVincolo);
 
-        assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update("""
-                WITH utente AS (
-                    INSERT INTO utente_registrato(nome, cognome, email, password_hash)
-                    VALUES (?, ?, ?, ?)
-                    RETURNING id_utente
-                )
-                INSERT INTO neighbor(id_utente, codice_neighbor, stato_neighbor, id_comunita)
-                SELECT id_utente, ?, ?, ?
-                FROM utente
-                """,
-                "Stato", "Invalido", "invalid-state-integration@example.test", "synthetic_hash",
-                "INVALID-STATE-INTEGRATION", "STATO_INESISTENTE", idComunitaVincolo
-        ));
+            jdbcTemplate.update("""
+                    WITH utente AS (
+                        INSERT INTO utente_registrato(nome, cognome, email, password_hash)
+                        VALUES (?, ?, ?, ?)
+                        RETURNING id_utente
+                    )
+                    INSERT INTO neighbor(id_utente, codice_neighbor, stato_neighbor, id_comunita)
+                    SELECT id_utente, ?, ?, ?
+                    FROM utente
+                    """,
+                    "Stato", "Invalido", "invalid-state-integration@example.test", "synthetic_hash",
+                    "INVALID-STATE-INTEGRATION", "STATO_INESISTENTE", idComunitaVincolo
+            );
+        });
 
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -182,15 +194,24 @@ class NeighborCareDatabaseIntegrationTest {
                 "rollback-integration"
         ));
 
-        Comunita comunita = nuovaComunita("constraints-integration");
-        int idComunita = comunitaDAO.inserisci(comunita);
+        assertConstraintViolationInNewTransaction(() -> {
+            Comunita comunita = nuovaComunita("constraints-integration");
+            int idComunita = comunitaDAO.inserisci(comunita);
 
-        Coordinatore primo = nuovoCoordinatore(idComunita);
-        coordinatoreDAO.inserisci(primo);
-        Coordinatore secondo = nuovoCoordinatore(idComunita);
-        secondo.setCodiceCoordinatore(primo.getCodiceCoordinatore() + 1);
-        secondo.setEmail("second-coordinator-integration@example.test");
-        assertThrows(DataIntegrityViolationException.class, () -> coordinatoreDAO.inserisci(secondo));
+            Coordinatore primo = nuovoCoordinatore(idComunita);
+            coordinatoreDAO.inserisci(primo);
+            Coordinatore secondo = nuovoCoordinatore(idComunita);
+            secondo.setCodiceCoordinatore(primo.getCodiceCoordinatore() + 1);
+            secondo.setEmail("second-coordinator-integration@example.test");
+            coordinatoreDAO.inserisci(secondo);
+        });
+    }
+
+    private void assertConstraintViolationInNewTransaction(Runnable operation) {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        assertThrows(DataIntegrityViolationException.class,
+                () -> transaction.executeWithoutResult(status -> operation.run()));
     }
 
     private Comunita nuovaComunita(String identificativo) {
