@@ -33,7 +33,7 @@ Neighbor --> DisattivaNeighbor_Control : stato
 deactivate Neighbor
 
 alt se stato==Disattivato
-    DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : mostraAvvisoGiÃ Disattivato()
+    DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : mostraAvvisoGiaDisattivato()
     Coordinatore -> ElencoNeighborVerificati_Boundary : tornaIndietro()
 
 else se stato==Verificato
