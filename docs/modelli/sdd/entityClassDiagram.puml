@@ -4,6 +4,7 @@ skinparam ranksep 80
 
 class Notifica{
     -idNotifica: Integer
+    -codiceNotifica: String
     -titolo: String
     -testo: String
     -tipoNotifica: TipoNotifica
@@ -44,7 +45,7 @@ class Comunita{
 }
 
 class Neighbor{
-    -idNeighbor: Integer
+    -codiceNeighbor: String
     -statoNeighbor: StatoNeighbor
     -tipoDocumento: String
     -codiceDocumento: String
@@ -53,9 +54,9 @@ class Neighbor{
     +verifica(): boolean
     +rifiuta(): boolean
     +disattiva(): boolean
-    +verificaStato(idNeighbor: Integer): StatoNeighbor
-    +disattivaAccount(idNeighbor: Integer, causale: String, note: String): boolean
-    end note
+    +verificaStato(codiceNeighbor: String): StatoNeighbor
+    +disattivaAccount(codiceNeighbor: String, causale: String, note: String): boolean
+    +revocaPermessiAccesso(codiceNeighbor: String): boolean
 }
 
 enum StatoNeighbor{
@@ -66,11 +67,11 @@ enum StatoNeighbor{
 }
 
 class Beneficiario{
-    -idBeneficiario: Integer
+    -codiceBeneficiario: String
 }
 
 class Coordinatore{
-    -idCoordinatore: Integer
+    -codiceCoordinatore: Integer
 }
 
 class Richiesta{
@@ -93,7 +94,7 @@ class Richiesta{
     +segnalaConsegna(): boolean
     +segnalaCompletamento(): boolean
     +ottieniDettagliParzialiRichiesta(idRichiesta: Integer): Richiesta
-    +assegnaRichiesta(idRichiesta: Integer, idNeighbor: Integer): boolean
+    +assegnaRichiesta(idRichiesta: Integer, codiceNeighbor: String): boolean
     +impostaStatoAccettato(idRichiesta: Integer): boolean
     +ottieniDettagliCompleti(idRichiesta: Integer): Richiesta
     +creaRichiesta(richiesta: Richiesta): Richiesta
