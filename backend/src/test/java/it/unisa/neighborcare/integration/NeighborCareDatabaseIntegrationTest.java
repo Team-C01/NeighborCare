@@ -1,5 +1,6 @@
 package it.unisa.neighborcare.integration;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +11,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
@@ -46,7 +46,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "management.health.db.enabled=true")
 @AutoConfigureMockMvc
-@Transactional
 @EnabledIfSystemProperty(named = "neighborcare.integration.database", matches = "true")
 class NeighborCareDatabaseIntegrationTest {
     @Autowired
@@ -81,6 +80,74 @@ class NeighborCareDatabaseIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @AfterEach
+    void ripulisceFixtureSintetiche() {
+        jdbcTemplate.update("""
+                DELETE FROM notifica
+                WHERE codice_notifica = ?
+                   OR id_destinatario IN (
+                       SELECT id_utente FROM utente_registrato
+                       WHERE email IN (?, ?, ?, ?, ?, ?)
+                   )
+                """,
+                "NOTIFICA-INTEGRATION",
+                "neighbor-integration@example.test",
+                "beneficiary-integration@example.test",
+                "duplicate-beneficiary-integration@example.test",
+                "coordinator-integration@example.test",
+                "second-coordinator-integration@example.test",
+                "invalid-state-integration@example.test"
+        );
+        jdbcTemplate.update("""
+                DELETE FROM messaggio
+                WHERE id_chat IN (
+                    SELECT chat.id_chat
+                    FROM chat
+                    JOIN richiesta ON richiesta.id_richiesta = chat.id_richiesta
+                    WHERE richiesta.codice_richiesta IN (?, ?)
+                )
+                OR id_mittente IN (
+                    SELECT id_utente FROM utente_registrato
+                    WHERE email IN (?, ?, ?, ?, ?, ?)
+                )
+                """,
+                "REQUEST-INTEGRATION",
+                "REQUEST-DUPLICATE-CHAT-INTEGRATION",
+                "neighbor-integration@example.test",
+                "beneficiary-integration@example.test",
+                "duplicate-beneficiary-integration@example.test",
+                "coordinator-integration@example.test",
+                "second-coordinator-integration@example.test",
+                "invalid-state-integration@example.test"
+        );
+        jdbcTemplate.update(
+                "DELETE FROM richiesta WHERE codice_richiesta IN (?, ?)",
+                "REQUEST-INTEGRATION",
+                "REQUEST-DUPLICATE-CHAT-INTEGRATION"
+        );
+        jdbcTemplate.update("""
+                DELETE FROM utente_registrato
+                WHERE email IN (?, ?, ?, ?, ?, ?)
+                """,
+                "neighbor-integration@example.test",
+                "beneficiary-integration@example.test",
+                "duplicate-beneficiary-integration@example.test",
+                "coordinator-integration@example.test",
+                "second-coordinator-integration@example.test",
+                "invalid-state-integration@example.test"
+        );
+        jdbcTemplate.update("""
+                DELETE FROM comunita
+                WHERE identificativo IN (?, ?, ?, ?, ?)
+                """,
+                "community-integration",
+                "duplicate-chat-integration",
+                "state-constraint-integration",
+                "rollback-integration",
+                "constraints-integration"
+        );
+    }
 
     @Test
     void tfSetup03AndTfSetup04HealthAndDatabaseConnectionAreAvailable() throws Exception {
@@ -126,8 +193,11 @@ class NeighborCareDatabaseIntegrationTest {
             Comunita comunitaDuplicata = nuovaComunita("duplicate-chat-integration");
             int idComunitaDuplicata = comunitaDAO.inserisci(comunitaDuplicata);
             Beneficiario beneficiarioDuplicato = nuovoBeneficiario(idComunitaDuplicata);
+            beneficiarioDuplicato.setCodiceBeneficiario("BENEFICIARY-DUPLICATE-CHAT-INTEGRATION");
+            beneficiarioDuplicato.setEmail("duplicate-beneficiary-integration@example.test");
             int idBeneficiarioDuplicato = beneficiarioDAO.inserisci(beneficiarioDuplicato);
             Richiesta richiestaDuplicata = nuovaRichiesta(idComunitaDuplicata, idBeneficiarioDuplicato);
+            richiestaDuplicata.setCodiceRichiesta("REQUEST-DUPLICATE-CHAT-INTEGRATION");
             int idRichiestaDuplicata = richiestaDAO.crea(richiestaDuplicata);
 
             Chat primaChat = new Chat();
