@@ -50,6 +50,15 @@ public class NeighborDAOImpl implements NeighborDAO {
     }
 
     @Override
+    public Optional<Neighbor> trovaPerIdUtente(Integer idUtente) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.id_utente = ?",
+            rs -> rs.next() ? Optional.of(mappaNeighbor(rs)) : Optional.empty(),
+            idUtente
+        );
+    }
+
+    @Override
     public boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato) {
         StatoNeighbor statoPrecedente = switch (stato) {
             case IN_ATTESA_DI_VERIFICA -> StatoNeighbor.RIFIUTATO;

@@ -42,6 +42,15 @@ public class BeneficiarioDAOImpl implements BeneficiarioDAO {
         );
     }
 
+    @Override
+    public Optional<Beneficiario> trovaPerIdUtente(Integer idUtente) {
+        return jdbcTemplate.query(
+            "SELECT u.*, b.* FROM beneficiario b JOIN utente_registrato u ON u.id_utente = b.id_utente WHERE b.id_utente = ?",
+            rs -> rs.next() ? Optional.of(mappaBeneficiario(rs)) : Optional.empty(),
+            idUtente
+        );
+    }
+
     private Beneficiario mappaBeneficiario(ResultSet rs) throws SQLException {
         Beneficiario beneficiario = new Beneficiario();
         beneficiario.setIdUtente(rs.getInt("id_utente"));

@@ -7,4 +7,5 @@ import it.unisa.neighborcare.model.entity.Beneficiario;
 public interface BeneficiarioDAO {
     int inserisci(Beneficiario beneficiario);
     Optional<Beneficiario> trovaPerCodice(String codiceBeneficiario);
+    Optional<Beneficiario> trovaPerIdUtente(Integer idUtente);
 }

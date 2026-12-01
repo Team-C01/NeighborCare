@@ -40,6 +40,15 @@ public class CoordinatoreDAOImpl implements CoordinatoreDAO {
         );
     }
 
+    @Override
+    public Optional<Coordinatore> trovaPerIdUtente(Integer idUtente) {
+        return jdbcTemplate.query(
+            "SELECT u.*, c.* FROM coordinatore c JOIN utente_registrato u ON u.id_utente = c.id_utente WHERE c.id_utente = ?",
+            rs -> rs.next() ? Optional.of(mappaCoordinatore(rs)) : Optional.empty(),
+            idUtente
+        );
+    }
+
     private Coordinatore mappaCoordinatore(java.sql.ResultSet rs) throws java.sql.SQLException {
         Coordinatore coordinatore = new Coordinatore();
         coordinatore.setIdUtente(rs.getInt("id_utente"));
