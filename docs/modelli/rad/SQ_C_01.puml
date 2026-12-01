@@ -19,15 +19,15 @@ activate DisattivaNeighbor_Control
 
 DisattivaNeighbor_Control -> UtenteRegistrato : cercaNeighbor(nome)
 activate UtenteRegistrato
-UtenteRegistrato --> DisattivaNeighbor_Control : idNeighbor
+UtenteRegistrato --> DisattivaNeighbor_Control : codiceNeighbor
 deactivate UtenteRegistrato
 
-DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : idNeighbor
+DisattivaNeighbor_Control --> ElencoNeighborVerificati_Boundary : codiceNeighbor
 
-Coordinatore -> ElencoNeighborVerificati_Boundary : cliccaDisattivaAccount(idNeighbor)
-ElencoNeighborVerificati_Boundary -> DisattivaNeighbor_Control : richiediDisattivazione(idNeighbor)
+Coordinatore -> ElencoNeighborVerificati_Boundary : cliccaDisattivaAccount(codiceNeighbor)
+ElencoNeighborVerificati_Boundary -> DisattivaNeighbor_Control : richiediDisattivazione(codiceNeighbor)
 
-DisattivaNeighbor_Control -> Neighbor : verificaStato(idNeighbor)
+DisattivaNeighbor_Control -> Neighbor : verificaStato(codiceNeighbor)
 activate Neighbor
 Neighbor --> DisattivaNeighbor_Control : stato
 deactivate Neighbor
@@ -51,9 +51,9 @@ else se stato==Verificato
         end
 
     end
-    FormDisattivazioneNeighbor_Boundary -> DisattivaNeighbor_Control : confermaDisattivazione(idNeighbor, causale, note)
+    FormDisattivazioneNeighbor_Boundary -> DisattivaNeighbor_Control : confermaDisattivazione(codiceNeighbor, causale, note)
 
-    DisattivaNeighbor_Control -> Neighbor : disattivaAccount(idNeighbor, causale, note)
+    DisattivaNeighbor_Control -> Neighbor : disattivaAccount(codiceNeighbor, causale, note)
     activate Neighbor
 
     alt errore modifica stato
@@ -66,12 +66,12 @@ else se stato==Verificato
     else modifica stato riuscita
         Neighbor --> DisattivaNeighbor_Control : confermaDisattivazione
         activate Neighbor
-        DisattivaNeighbor_Control -> Neighbor : revocaPermessiAccesso(idNeighbor)
+        DisattivaNeighbor_Control -> Neighbor : revocaPermessiAccesso(codiceNeighbor)
         Neighbor --> DisattivaNeighbor_Control : permessiRevocati
         deactivate Neighbor
 
         create entity Notifica
-        DisattivaNeighbor_Control --> Notifica : <<create>>(idNeighbor, causale, note)
+        DisattivaNeighbor_Control --> Notifica : <<create>>(codiceNeighbor, causale, note)
 
         DisattivaNeighbor_Control --> FormDisattivazioneNeighbor_Boundary : mostraConferma()
 
