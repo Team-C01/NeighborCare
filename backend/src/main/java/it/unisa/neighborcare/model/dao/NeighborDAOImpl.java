@@ -51,20 +51,27 @@ public class NeighborDAOImpl implements NeighborDAO {
 
     @Override
     public boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato) {
+        StatoNeighbor statoPrecedente = switch (stato) {
+            case IN_ATTESA_DI_VERIFICA -> StatoNeighbor.RIFIUTATO;
+            case VERIFICATO, RIFIUTATO -> StatoNeighbor.IN_ATTESA_DI_VERIFICA;
+            case DISATTIVATO -> StatoNeighbor.VERIFICATO;
+        };
         return jdbcTemplate.update(
-            "UPDATE neighbor SET stato_neighbor = ? WHERE codice_neighbor = ?",
+            "UPDATE neighbor SET stato_neighbor = ? WHERE codice_neighbor = ? AND stato_neighbor = ?",
             stato.name(),
-            codiceNeighbor
+            codiceNeighbor,
+            statoPrecedente.name()
         ) == 1;
     }
 
     @Override
     public boolean disattiva(String codiceNeighbor, String motivoDisattivazione) {
         return jdbcTemplate.update(
-            "UPDATE neighbor SET stato_neighbor = ?, motivo_disattivazione = ? WHERE codice_neighbor = ?",
+            "UPDATE neighbor SET stato_neighbor = ?, motivo_disattivazione = ? WHERE codice_neighbor = ? AND stato_neighbor = ?",
             StatoNeighbor.DISATTIVATO.name(),
             motivoDisattivazione,
-            codiceNeighbor
+            codiceNeighbor,
+            StatoNeighbor.VERIFICATO.name()
         ) == 1;
     }
 

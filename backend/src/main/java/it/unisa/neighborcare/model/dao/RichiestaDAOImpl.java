@@ -3,6 +3,8 @@ package it.unisa.neighborcare.model.dao;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -98,11 +100,36 @@ public class RichiestaDAOImpl implements RichiestaDAO {
 
     @Override
     public boolean aggiornaStato(Integer idRichiesta, StatoRichiesta stato) {
-        return jdbcTemplate.update(
-            "UPDATE richiesta SET stato = ? WHERE id_richiesta = ?",
-            stato.name(),
-            idRichiesta
-        ) == 1;
+        return switch (stato) {
+            case IN_ATTESA -> aggiornaStatoDa(idRichiesta, stato, StatoRichiesta.ACCETTATA);
+            case ACCETTATA -> aggiornaStatoDa(idRichiesta, stato, StatoRichiesta.IN_ATTESA);
+            case RITIRATA -> aggiornaStatoDa(idRichiesta, stato, StatoRichiesta.ACCETTATA);
+            case ANNULLATA -> aggiornaStatoDa(
+                idRichiesta,
+                stato,
+                StatoRichiesta.IN_ATTESA,
+                StatoRichiesta.ACCETTATA,
+                StatoRichiesta.RITIRATA
+            );
+            case CONSEGNATA -> aggiornaStatoDa(idRichiesta, stato, StatoRichiesta.RITIRATA);
+            case COMPLETATA -> aggiornaStatoDa(idRichiesta, stato, StatoRichiesta.CONSEGNATA);
+        };
+    }
+
+    private boolean aggiornaStatoDa(
+        Integer idRichiesta,
+        StatoRichiesta stato,
+        StatoRichiesta... statiPrecedenti
+    ) {
+        String parametriStati = String.join(", ", Collections.nCopies(statiPrecedenti.length, "?"));
+        String sql = "UPDATE richiesta SET stato = ? WHERE id_richiesta = ? AND stato IN (" + parametriStati + ")";
+        List<Object> parametri = new ArrayList<>(statiPrecedenti.length + 2);
+        parametri.add(stato.name());
+        parametri.add(idRichiesta);
+        for (StatoRichiesta statoPrecedente : statiPrecedenti) {
+            parametri.add(statoPrecedente.name());
+        }
+        return jdbcTemplate.update(sql, parametri.toArray()) == 1;
     }
 
     private Richiesta mappaRichiesta(ResultSet rs) throws SQLException {
