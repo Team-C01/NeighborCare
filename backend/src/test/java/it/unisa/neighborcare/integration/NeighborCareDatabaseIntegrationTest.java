@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -88,11 +89,13 @@ class NeighborCareDatabaseIntegrationTest {
                 WHERE codice_notifica = ?
                    OR id_destinatario IN (
                        SELECT id_utente FROM utente_registrato
-                       WHERE email IN (?, ?, ?, ?, ?, ?)
+                       WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?)
                    )
                 """,
                 "NOTIFICA-INTEGRATION",
                 "neighbor-integration@example.test",
+                "neighbor-second-integration@example.test",
+                "neighbor-pending-integration@example.test",
                 "beneficiary-integration@example.test",
                 "duplicate-beneficiary-integration@example.test",
                 "coordinator-integration@example.test",
@@ -105,16 +108,20 @@ class NeighborCareDatabaseIntegrationTest {
                     SELECT chat.id_chat
                     FROM chat
                     JOIN richiesta ON richiesta.id_richiesta = chat.id_richiesta
-                    WHERE richiesta.codice_richiesta IN (?, ?)
+                    WHERE richiesta.codice_richiesta IN (?, ?, ?, ?)
                 )
                 OR id_mittente IN (
                     SELECT id_utente FROM utente_registrato
-                    WHERE email IN (?, ?, ?, ?, ?, ?)
+                    WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?)
                 )
                 """,
                 "REQUEST-INTEGRATION",
                 "REQUEST-DUPLICATE-CHAT-INTEGRATION",
+                "REQUEST-REASSIGNMENT-INTEGRATION",
+                "REQUEST-INVALID-TRANSITION-INTEGRATION",
                 "neighbor-integration@example.test",
+                "neighbor-second-integration@example.test",
+                "neighbor-pending-integration@example.test",
                 "beneficiary-integration@example.test",
                 "duplicate-beneficiary-integration@example.test",
                 "coordinator-integration@example.test",
@@ -122,15 +129,19 @@ class NeighborCareDatabaseIntegrationTest {
                 "invalid-state-integration@example.test"
         );
         jdbcTemplate.update(
-                "DELETE FROM richiesta WHERE codice_richiesta IN (?, ?)",
+                "DELETE FROM richiesta WHERE codice_richiesta IN (?, ?, ?, ?)",
                 "REQUEST-INTEGRATION",
-                "REQUEST-DUPLICATE-CHAT-INTEGRATION"
+                "REQUEST-DUPLICATE-CHAT-INTEGRATION",
+                "REQUEST-REASSIGNMENT-INTEGRATION",
+                "REQUEST-INVALID-TRANSITION-INTEGRATION"
         );
         jdbcTemplate.update("""
                 DELETE FROM utente_registrato
-                WHERE email IN (?, ?, ?, ?, ?, ?)
+                WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 "neighbor-integration@example.test",
+                "neighbor-second-integration@example.test",
+                "neighbor-pending-integration@example.test",
                 "beneficiary-integration@example.test",
                 "duplicate-beneficiary-integration@example.test",
                 "coordinator-integration@example.test",
@@ -139,13 +150,15 @@ class NeighborCareDatabaseIntegrationTest {
         );
         jdbcTemplate.update("""
                 DELETE FROM comunita
-                WHERE identificativo IN (?, ?, ?, ?, ?)
+                WHERE identificativo IN (?, ?, ?, ?, ?, ?, ?)
                 """,
                 "community-integration",
                 "duplicate-chat-integration",
                 "state-constraint-integration",
                 "rollback-integration",
-                "constraints-integration"
+                "constraints-integration",
+                "state-transition-reassignment",
+                "state-transition-invalid"
         );
     }
 
@@ -227,6 +240,97 @@ class NeighborCareDatabaseIntegrationTest {
         int idNotifica = notificaDAO.inserisci(notifica);
         assertNotNull(idNotifica);
         assertEquals(1, notificaDAO.trovaPerDestinatario(idBeneficiario).size());
+    }
+
+    @Test
+    void esoneraEConsenteLaRiassegnazioneDellaRichiesta() {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("state-transition-reassignment"));
+
+        Neighbor primoNeighbor = nuovoNeighbor(idComunita);
+        primoNeighbor.setEmail("neighbor-integration@example.test");
+        primoNeighbor.setCodiceNeighbor("NEIGHBOR-REASSIGNMENT-FIRST");
+        int idPrimoNeighbor = neighborDAO.inserisci(primoNeighbor);
+
+        Neighbor secondoNeighbor = nuovoNeighbor(idComunita);
+        secondoNeighbor.setEmail("neighbor-second-integration@example.test");
+        secondoNeighbor.setCodiceNeighbor("NEIGHBOR-REASSIGNMENT-SECOND");
+        int idSecondoNeighbor = neighborDAO.inserisci(secondoNeighbor);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        beneficiario.setEmail("beneficiary-integration@example.test");
+        beneficiario.setCodiceBeneficiario("BENEFICIARY-REASSIGNMENT");
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Richiesta richiesta = nuovaRichiesta(idComunita, idBeneficiario);
+        richiesta.setCodiceRichiesta("REQUEST-REASSIGNMENT-INTEGRATION");
+        int idRichiesta = richiestaDAO.crea(richiesta);
+
+        assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idPrimoNeighbor));
+        assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.IN_ATTESA));
+
+        Richiesta esonerata = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
+        assertEquals(StatoRichiesta.IN_ATTESA, esonerata.getStato());
+        assertNull(esonerata.getIdNeighbor());
+
+        assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idSecondoNeighbor));
+        Richiesta riassegnata = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
+        assertEquals(StatoRichiesta.ACCETTATA, riassegnata.getStato());
+        assertEquals(idSecondoNeighbor, riassegnata.getIdNeighbor());
+    }
+
+    @Test
+    void rifiutaTransizioniIlleciteDiRichiestaENeighborSenzaModificareIRecord() {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("state-transition-invalid"));
+
+        Neighbor verificato = nuovoNeighbor(idComunita);
+        verificato.setEmail("neighbor-integration@example.test");
+        verificato.setCodiceNeighbor("NEIGHBOR-INVALID-VERIFIED");
+        int idVerificato = neighborDAO.inserisci(verificato);
+
+        Neighbor inAttesaDiVerifica = nuovoNeighbor(idComunita);
+        inAttesaDiVerifica.setEmail("neighbor-pending-integration@example.test");
+        inAttesaDiVerifica.setCodiceNeighbor("NEIGHBOR-INVALID-PENDING");
+        inAttesaDiVerifica.setStatoNeighbor(StatoNeighbor.IN_ATTESA_DI_VERIFICA);
+        neighborDAO.inserisci(inAttesaDiVerifica);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        beneficiario.setEmail("beneficiary-integration@example.test");
+        beneficiario.setCodiceBeneficiario("BENEFICIARY-INVALID-TRANSITION");
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Richiesta richiesta = nuovaRichiesta(idComunita, idBeneficiario);
+        richiesta.setCodiceRichiesta("REQUEST-INVALID-TRANSITION-INTEGRATION");
+        int idRichiesta = richiestaDAO.crea(richiesta);
+        assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idVerificato));
+        assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.RITIRATA));
+        assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.CONSEGNATA));
+        assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.COMPLETATA));
+
+        assertFalse(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.IN_ATTESA));
+        Richiesta richiestaInvariata = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
+        assertEquals(StatoRichiesta.COMPLETATA, richiestaInvariata.getStato());
+        assertEquals(idVerificato, richiestaInvariata.getIdNeighbor());
+
+        assertFalse(neighborDAO.aggiornaStato(
+                verificato.getCodiceNeighbor(),
+                StatoNeighbor.VERIFICATO
+        ));
+        assertFalse(neighborDAO.disattiva(
+                inAttesaDiVerifica.getCodiceNeighbor(),
+                "Motivo sintetico"
+        ));
+        assertEquals(
+                StatoNeighbor.VERIFICATO,
+                neighborDAO.trovaPerCodice(verificato.getCodiceNeighbor())
+                        .orElseThrow()
+                        .getStatoNeighbor()
+        );
+        assertEquals(
+                StatoNeighbor.IN_ATTESA_DI_VERIFICA,
+                neighborDAO.trovaPerCodice(inAttesaDiVerifica.getCodiceNeighbor())
+                        .orElseThrow()
+                        .getStatoNeighbor()
+        );
     }
 
     @Test
