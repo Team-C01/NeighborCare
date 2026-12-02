@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +35,7 @@ public class RichiestaService {
     private final BeneficiarioDAO beneficiarioDAO;
     private final Clock clock;
 
+    @Autowired
     public RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO) {
         this(richiestaDAO, beneficiarioDAO, Clock.systemDefaultZone());
     }
