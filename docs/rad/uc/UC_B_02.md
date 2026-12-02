@@ -9,7 +9,7 @@
 | Descrizione | Il Beneficiario deve poter utilizzare la chat con il Neighbor. |
 | Attore principale | Beneficiario <br/>**Interesse**: utilizzare la chat per comunicare eventuali informazioni aggiuntive al Neighbor. |
 | Attori secondari | Neighbor <br/>**Interesse**: scambiare messaggi con il Beneficiario per chiedere informazioni o segnalare eventuali anomalie. |
-| Entry condition | Esiste una richiesta attiva creata dal Beneficiario **AND**<br/> un Neighbor ha accettato la richiesta. |
+| Entry condition | Il Beneficiario ha effettuato il login all'applicazione **AND** esiste una richiesta attiva creata dal Beneficiario **AND**<br/> un Neighbor ha accettato la richiesta. |
 | Exit condition on success | Il messaggio inviato dal Beneficiario viene salvato dal sistema **AND**<br/> viene recapitato al Neighbor generando una notifica. |
 | Exit condition on failure | Il sistema mantiene il testo digitato nel campo di composizione **AND**<br/> mostra un messaggio di errore al Beneficiario, lasciando lo stato della richiesta e la cronologia della chat inalterati. |
 | Extension point | Nessuno. |
