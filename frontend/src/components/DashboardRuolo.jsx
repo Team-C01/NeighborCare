@@ -1,4 +1,5 @@
 import NavigazioneRuolo from './NavigazioneRuolo.jsx';
+import ElencoNeighborInAttesa from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx';
 
 const RUOLI = {
   BENEFICIARIO: {
@@ -47,6 +48,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
             <p>{dettaglioRuolo.descrizione}</p>
             {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
           </section>
+          {identita.ruolo === 'COORDINATORE' && <ElencoNeighborInAttesa />}
         </main>
       </div>
     </div>

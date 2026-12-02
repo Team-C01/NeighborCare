@@ -2,6 +2,7 @@ package it.unisa.neighborcare.model.dao;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -59,6 +60,27 @@ public class NeighborDAOImpl implements NeighborDAO {
     }
 
     @Override
+    public List<Neighbor> trovaInAttesaPerComunita(Integer idComunita) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.id_comunita = ? AND n.stato_neighbor = ? ORDER BY u.cognome, u.nome, n.codice_neighbor",
+            (rs, rowNum) -> mappaNeighbor(rs),
+            idComunita,
+            StatoNeighbor.IN_ATTESA_DI_VERIFICA.name()
+        );
+    }
+
+    @Override
+    public Optional<Neighbor> trovaInAttesaPerCodiceEComunita(String codiceNeighbor, Integer idComunita) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.codice_neighbor = ? AND n.id_comunita = ? AND n.stato_neighbor = ?",
+            rs -> rs.next() ? Optional.of(mappaNeighbor(rs)) : Optional.empty(),
+            codiceNeighbor,
+            idComunita,
+            StatoNeighbor.IN_ATTESA_DI_VERIFICA.name()
+        );
+    }
+
+    @Override
     public boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato) {
         StatoNeighbor statoPrecedente = switch (stato) {
             case IN_ATTESA_DI_VERIFICA -> StatoNeighbor.RIFIUTATO;
@@ -70,6 +92,20 @@ public class NeighborDAOImpl implements NeighborDAO {
             stato.name(),
             codiceNeighbor,
             statoPrecedente.name()
+        ) == 1;
+    }
+
+    @Override
+    public boolean aggiornaStatoInAttesa(String codiceNeighbor, Integer idComunita, StatoNeighbor stato) {
+        if (stato != StatoNeighbor.VERIFICATO && stato != StatoNeighbor.RIFIUTATO) {
+            throw new IllegalArgumentException("Stato finale Neighbor non valido");
+        }
+        return jdbcTemplate.update(
+            "UPDATE neighbor SET stato_neighbor = ? WHERE codice_neighbor = ? AND id_comunita = ? AND stato_neighbor = ?",
+            stato.name(),
+            codiceNeighbor,
+            idComunita,
+            StatoNeighbor.IN_ATTESA_DI_VERIFICA.name()
         ) == 1;
     }
 
