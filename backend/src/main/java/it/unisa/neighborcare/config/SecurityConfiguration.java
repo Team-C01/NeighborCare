@@ -101,12 +101,16 @@ public class SecurityConfiguration {
                 .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
             )
             .authorizeHttpRequests(authorize -> authorize
+                .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, exception) ->
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED)
+                )
+                .accessDeniedHandler((request, response, exception) ->
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN)
                 )
             )
             .addFilterAfter(new NeighborSessionFilter(neighborDAO), SecurityContextHolderFilter.class);
