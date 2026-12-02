@@ -68,12 +68,21 @@ public class NeighborService {
 
     private Neighbor ottieniNeighborPerTransizione(String codiceNeighbor, Integer idComunita) {
         validaRichiesta(codiceNeighbor, idComunita);
-        return neighborDAO.trovaPerCodice(codiceNeighbor)
-            .filter(neighbor -> idComunita.equals(neighbor.getIdComunita()))
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Neighbor in attesa non trovato"
-            ));
+        return neighborDAO.trovaInAttesaPerCodiceEComunita(codiceNeighbor, idComunita)
+            .orElseGet(() -> {
+                Neighbor neighbor = neighborDAO.trovaPerCodice(codiceNeighbor)
+                    .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Neighbor non trovato"
+                    ));
+                if (!idComunita.equals(neighbor.getIdComunita())) {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Neighbor non trovato");
+                }
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Neighbor non più in attesa di verifica"
+                );
+            });
     }
 
     private void aggiornaStatoEInviaNotifica(
