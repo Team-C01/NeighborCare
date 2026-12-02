@@ -53,6 +53,15 @@ public class UtenteRegistratoDAOImpl implements UtenteRegistratoDAO {
     }
 
     @Override
+    public Optional<UtenteRegistrato> trovaPerEmail(String email) {
+        return jdbcTemplate.query(
+            "SELECT * FROM utente_registrato WHERE email = ?",
+            rs -> rs.next() ? Optional.of(mappaUtente(rs)) : Optional.empty(),
+            email
+        );
+    }
+
+    @Override
     public List<UtenteRegistrato> cercaNeighborPerNome(String nome) {
         return jdbcTemplate.query(
             "SELECT u.* FROM utente_registrato u JOIN neighbor n ON n.id_utente = u.id_utente WHERE u.nome ILIKE ?",
