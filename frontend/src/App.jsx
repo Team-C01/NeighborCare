@@ -1,14 +1,142 @@
+import { useCallback, useEffect, useState } from 'react';
+import DashboardRuolo from './components/DashboardRuolo.jsx';
 import PresentazioneRuoli from './components/PresentazioneRuoli';
+import LoginPage from './sottosistemi/gestione_utenti/pages/LoginPage.jsx';
+import {
+  effettuaLogin,
+  effettuaLogout,
+  ottieniIdentitaCorrente,
+} from './sottosistemi/gestione_utenti/services/autenticazioneService.js';
+
+const RUOLI_SUPPORTATI = new Set(['BENEFICIARIO', 'NEIGHBOR', 'COORDINATORE']);
 
 function App() {
+  const [stato, setStato] = useState('caricamento');
+  const [identita, setIdentita] = useState(null);
+  const [mostraLogin, setMostraLogin] = useState(false);
+  const [errore, setErrore] = useState('');
+  const [logoutInCorso, setLogoutInCorso] = useState(false);
+
+  const aggiornaIdentita = useCallback((nuovaIdentita) => {
+    if (nuovaIdentita && !RUOLI_SUPPORTATI.has(nuovaIdentita.ruolo)) {
+      throw new Error('Il ruolo dell’account non è riconosciuto.');
+    }
+
+    setIdentita(nuovaIdentita);
+    setStato(nuovaIdentita ? 'autenticato' : 'anonimo');
+    setErrore('');
+  }, []);
+
+  const caricaIdentita = useCallback(async () => {
+    setStato('caricamento');
+    setErrore('');
+    try {
+      aggiornaIdentita(await ottieniIdentitaCorrente());
+    } catch {
+      setStato('errore');
+      setErrore('Non è stato possibile verificare la sessione. Riprova.');
+    }
+  }, [aggiornaIdentita]);
+
+  useEffect(() => {
+    let attivo = true;
+    ottieniIdentitaCorrente()
+      .then((utente) => {
+        if (attivo) {
+          aggiornaIdentita(utente);
+        }
+      })
+      .catch(() => {
+        if (attivo) {
+          setStato('errore');
+          setErrore('Non è stato possibile verificare la sessione. Riprova.');
+        }
+      });
+
+    return () => {
+      attivo = false;
+    };
+  }, [aggiornaIdentita]);
+
+  async function gestisciLogin(credenziali) {
+    try {
+      const utente = await effettuaLogin(credenziali);
+      aggiornaIdentita(utente);
+      setMostraLogin(false);
+    } catch (erroreLogin) {
+      setErrore(
+        erroreLogin.status === 401
+          ? 'Email o password non validi.'
+          : 'Accesso non riuscito. Riprova tra poco.',
+      );
+    }
+  }
+
+  async function gestisciLogout() {
+    setLogoutInCorso(true);
+    setErrore('');
+    try {
+      await effettuaLogout();
+      aggiornaIdentita(null);
+      setMostraLogin(false);
+    } catch {
+      setErrore('Non è stato possibile completare la disconnessione. Riprova.');
+    } finally {
+      setLogoutInCorso(false);
+    }
+  }
+
+  if (stato === 'autenticato') {
+    return (
+      <DashboardRuolo
+        identita={identita}
+        onLogout={gestisciLogout}
+        logoutInCorso={logoutInCorso}
+        errore={errore}
+      />
+    );
+  }
+
+  if (mostraLogin) {
+    return (
+      <LoginPage
+        onLogin={gestisciLogin}
+        onBack={() => {
+          setMostraLogin(false);
+          setErrore('');
+        }}
+        errore={errore}
+      />
+    );
+  }
+
   return (
     <main className="pagina-iniziale">
+      {stato === 'caricamento' && (
+        <p className="stato-sessione" role="status">Verifica della sessione…</p>
+      )}
+      {stato === 'errore' && (
+        <div className="stato-sessione">
+          <p className="messaggio-errore" role="alert">{errore}</p>
+          <button className="pulsante-secondario" type="button" onClick={caricaIdentita}>
+            Riprova
+          </button>
+        </div>
+      )}
       <section className="scheda-benvenuto" aria-labelledby="titolo">
         <p className="etichetta">NeighborCare</p>
         <h1 id="titolo">Il vicinato, un aiuto alla volta.</h1>
-        <p>
+        <p className="descrizione-benvenuto">
           La piattaforma per coordinare commissioni di vicinato non sanitarie.
         </p>
+        <button
+          className="pulsante-primario"
+          type="button"
+          disabled={stato !== 'anonimo'}
+          onClick={() => setMostraLogin(true)}
+        >
+          {stato === 'caricamento' ? 'Verifica in corso…' : 'Accedi'}
+        </button>
       </section>
       <PresentazioneRuoli />
     </main>
