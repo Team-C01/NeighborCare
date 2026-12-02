@@ -1,5 +1,7 @@
 package it.unisa.neighborcare.sottosistemi.gestione_neighbor.service;
 
+import java.util.Objects;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +77,7 @@ public class NeighborService {
                         HttpStatus.NOT_FOUND,
                         "Neighbor non trovato"
                     ));
-                if (!idComunita.equals(neighbor.getIdComunita())) {
+                if (!Objects.equals(idComunita, neighbor.getIdComunita())) {
                     throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Neighbor non trovato");
                 }
                 throw new ResponseStatusException(
