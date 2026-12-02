@@ -286,6 +286,34 @@ class AutenticazioneIntegrationTest {
     }
 
     @Test
+    @DisplayName("Cookie di sessione e CSRF sono Secure quando la richiesta è HTTPS")
+    void cookieSonoSecureQuandoRichiestaArrivaSuHttps() throws Exception {
+        HttpResponse<String> csrfBootstrap = richiesta(
+                "POST",
+                "/api/auth/login",
+                """
+                        {"email":"csrf-probe@example.test","password":"invalid"}
+                        """,
+                null,
+                null,
+                true
+        );
+        assertEquals(403, csrfBootstrap.statusCode());
+        String csrfSetCookie = csrfBootstrap.headers().allValues("Set-Cookie").stream()
+                .filter(value -> value.startsWith(CSRF_COOKIE + "="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Cookie CSRF non emesso"));
+        assertTrue(csrfSetCookie.toLowerCase().contains("; secure"));
+
+        HttpResponse<String> response = login(
+                emailNeighbor, PASSWORD, valoreCookie(csrfSetCookie), null, true
+        );
+
+        assertEquals(200, response.statusCode());
+        assertTrue(cookieDiSessione(response).toLowerCase().contains("; secure"));
+    }
+
+    @Test
     @DisplayName("TC_B_15.2, TC_NB_06.2, TC_C_02.1-.3, TC_C_09.6/.7: policy server-side")
     void applicaRuoloComunitaPartecipazioneEStatoNeighborCorrente() {
         var beneficiario = autenticazione(idBeneficiario, RuoloUtente.BENEFICIARIO, idComunitaPrincipale);
@@ -346,27 +374,22 @@ class AutenticazioneIntegrationTest {
     }
 
     @Test
-    @DisplayName("TC_NB_06.2: Neighbor disattivato negato con sessione attiva")
-    void testNeighborDisattivatoNegatoConSessioneAttiva() {
-        var neighbor = autenticazione(
-                idNeighbor,
-                RuoloUtente.NEIGHBOR,
-                idComunitaPrincipale
-        );
+    @DisplayName("TC_C_09.6/.7: disattivazione revoca la sessione HTTP Neighbor")
+    void neighborDisattivatoVieneRevocatoSullaSessioneAttiva() throws Exception {
+        String csrf = tokenCsrf();
+        HttpResponse<String> login = login(emailNeighbor, PASSWORD, csrf, null);
+        assertEquals(200, login.statusCode());
+        String sessionCookie = sessionCookie(login);
+
+        HttpResponse<String> identityPrimaDellaDisattivazione =
+                richiesta("GET", "/api/auth/me", null, sessionCookie, null);
+        assertEquals(200, identityPrimaDellaDisattivazione.statusCode());
+
         assertTrue(neighborDAO.disattiva(codiceNeighbor, "Disattivazione sintetica"));
 
-        SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
-        securityContext.setAuthentication(neighbor);
-        SecurityContextHolder.setContext(securityContext);
-        try {
-            assertFalse(autorizzazioneService.neighborDellaComunita(
-                    idComunitaPrincipale,
-                    neighbor
-            ));
-            assertFalse(autorizzazioneService.partecipanteRichiesta(idRichiesta, neighbor));
-        } finally {
-            SecurityContextHolder.clearContext();
-        }
+        HttpResponse<String> identityDopoDisattivazione =
+                richiesta("GET", "/api/auth/me", null, sessionCookie, null);
+        assertEquals(401, identityDopoDisattivazione.statusCode());
     }
 
     private void assertLoginRuolo(
@@ -416,10 +439,20 @@ class AutenticazioneIntegrationTest {
             String csrf,
             String sessionCookie
     ) throws Exception {
+        return login(email, password, csrf, sessionCookie, false);
+    }
+
+    private HttpResponse<String> login(
+            String email,
+            String password,
+            String csrf,
+            String sessionCookie,
+            boolean richiestaHttps
+    ) throws Exception {
         String body = """
                 {"email":"%s","password":"%s"}
                 """.formatted(email, password);
-        return richiesta("POST", "/api/auth/login", body, sessionCookie, csrf);
+        return richiesta("POST", "/api/auth/login", body, sessionCookie, csrf, richiestaHttps);
     }
 
     private HttpResponse<String> richiesta(
@@ -429,9 +462,23 @@ class AutenticazioneIntegrationTest {
             String sessionCookie,
             String csrf
     ) throws Exception {
+        return richiesta(metodo, percorso, body, sessionCookie, csrf, false);
+    }
+
+    private HttpResponse<String> richiesta(
+            String metodo,
+            String percorso,
+            String body,
+            String sessionCookie,
+            String csrf,
+            boolean richiestaHttps
+    ) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port + percorso))
                 .header("Accept", "application/json");
+        if (richiestaHttps) {
+            request.header("X-Forwarded-Proto", "https");
+        }
         String cookieHeader = sessionCookie;
         if (csrf != null) {
             cookieHeader = aggiungiCookie(sessionCookie, CSRF_COOKIE + "=" + csrf);
