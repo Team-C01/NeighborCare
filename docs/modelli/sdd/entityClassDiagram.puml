@@ -81,6 +81,8 @@ class Richiesta{
     -descrizione: String
     -inizioFasciaConsegna: LocalDateTime
     -fineFasciaConsegna: LocalDateTime
+    -inizioFasciaRitiro: LocalDateTime
+    -fineFasciaRitiro: LocalDateTime
     -luogoRitiro: String
     -luogoConsegna: String
     -dataRitiro: LocalDateTime
