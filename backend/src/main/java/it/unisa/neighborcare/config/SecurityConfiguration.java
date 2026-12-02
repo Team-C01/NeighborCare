@@ -28,6 +28,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
@@ -74,6 +75,11 @@ public class SecurityConfiguration {
     }
 
     @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        return new RequestAwareCookieCsrfTokenRepository();
+    }
+
+    @Bean
     ServletContextInitializer sessionCookieInitializer() {
         return servletContext -> servletContext.getSessionCookieConfig().setHttpOnly(true);
     }
@@ -82,12 +88,9 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(
         HttpSecurity http,
         SecurityContextRepository securityContextRepository,
+        CsrfTokenRepository csrfTokenRepository,
         NeighborDAO neighborDAO
     ) throws Exception {
-        CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        csrfTokenRepository.setCookiePath("/");
-        csrfTokenRepository.setCookieCustomizer(cookie -> cookie.setAttribute("SameSite", "Lax"));
-
         http
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session.sessionCreationPolicy(
@@ -109,6 +112,35 @@ public class SecurityConfiguration {
             .addFilterAfter(new NeighborSessionFilter(neighborDAO), SecurityContextHolderFilter.class);
 
         return http.build();
+    }
+
+    private static final class RequestAwareCookieCsrfTokenRepository implements CsrfTokenRepository {
+        private CookieCsrfTokenRepository repositoryFor(HttpServletRequest request) {
+            CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+            repository.setCookiePath("/");
+            repository.setSecure(request.isSecure());
+            repository.setCookieCustomizer(cookie -> cookie.setAttribute("SameSite", "Lax"));
+            return repository;
+        }
+
+        @Override
+        public CsrfToken generateToken(HttpServletRequest request) {
+            return repositoryFor(request).generateToken(request);
+        }
+
+        @Override
+        public void saveToken(
+            CsrfToken token,
+            HttpServletRequest request,
+            HttpServletResponse response
+        ) {
+            repositoryFor(request).saveToken(token, request, response);
+        }
+
+        @Override
+        public CsrfToken loadToken(HttpServletRequest request) {
+            return repositoryFor(request).loadToken(request);
+        }
     }
 
     private static final class SpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
