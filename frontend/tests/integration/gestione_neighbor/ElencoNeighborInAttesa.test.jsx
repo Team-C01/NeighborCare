@@ -156,3 +156,246 @@ it('conserva il candidato e segnala il fallimento dell’aggiornamento', async (
   expect(container.textContent).toContain('Ada Rossi');
   expect(container.textContent).not.toContain('Verifica confermata.');
 });
+
+it('conserva il candidato e segnala il fallimento del rifiuto', async () => {
+  vi.mocked(rifiutaNeighbor).mockRejectedValueOnce(
+    new Error('rifiuto non riuscito'),
+  );
+  await renderElenco();
+  await clicca('Ada Rossi');
+  await clicca('Rifiuta Neighbor');
+  await clicca('Conferma rifiuto');
+
+  expect(rifiutaNeighbor).toHaveBeenCalledWith('NB0012');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Impossibile aggiornare lo stato del Neighbor.',
+  );
+  expect(container.textContent).toContain('Ada Rossi');
+  expect(container.textContent).not.toContain('Rifiuto registrato.');
+});
+
+it('mostra il caricamento iniziale e l’elenco vuoto dopo la risposta', async () => {
+  let completaCaricamento;
+  vi.mocked(ottieniNeighborsInAttesa).mockReturnValueOnce(
+    new Promise((resolve) => {
+      completaCaricamento = resolve;
+    }),
+  );
+  await renderElenco();
+
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    'Caricamento dell’elenco',
+  );
+  expect(container.querySelector('button')?.disabled).toBe(true);
+
+  await act(async () => completaCaricamento([]));
+  expect(container.textContent).toContain('Non ci sono Neighbor in attesa di verifica.');
+});
+
+it('mostra un errore di rete per il caricamento dell’elenco e consente di riprovare', async () => {
+  vi.mocked(ottieniNeighborsInAttesa)
+    .mockRejectedValueOnce(new TypeError('rete non disponibile'))
+    .mockResolvedValueOnce([neighbor]);
+  await renderElenco();
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Errore di rete caricare l’elenco.',
+  );
+  await clicca('Riprova');
+  expect(container.textContent).toContain('Ada Rossi');
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('mostra un errore di autorizzazione per il caricamento dell’elenco', async () => {
+  vi.mocked(ottieniNeighborsInAttesa).mockRejectedValueOnce(
+    Object.assign(new Error('vietato'), { status: 403 }),
+  );
+  await renderElenco();
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Non sei autorizzato a gestire i Neighbor di questa comunità.',
+  );
+});
+
+it('mostra il caricamento del profilo mentre recupera i dettagli', async () => {
+  let completaProfilo;
+  vi.mocked(ottieniProfiloNeighbor).mockReturnValueOnce(
+    new Promise((resolve) => {
+      completaProfilo = resolve;
+    }),
+  );
+  await renderElenco();
+  await clicca('Ada Rossi');
+
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    'Caricamento del profilo',
+  );
+  await act(async () => completaProfilo(profilo));
+  expect(container.textContent).toContain('ada.rossi@example.test');
+});
+
+it('consente di riprovare il caricamento dei dettagli dopo un errore 404', async () => {
+  vi.mocked(ottieniProfiloNeighbor)
+    .mockRejectedValueOnce(Object.assign(new Error('non trovato'), { status: 404 }))
+    .mockResolvedValueOnce(profilo);
+  await renderElenco();
+  await clicca('Ada Rossi');
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Il profilo selezionato non è più disponibile tra quelli in attesa.',
+  );
+  await clicca('Riprova');
+  expect(container.textContent).toContain('ada.rossi@example.test');
+});
+
+it('segnala l’errore di rete nei dettagli e non mostra azioni premature', async () => {
+  vi.mocked(ottieniProfiloNeighbor).mockRejectedValueOnce(
+    new TypeError('rete non disponibile'),
+  );
+  await renderElenco();
+  await clicca('Ada Rossi');
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Errore di rete caricare i dettagli.',
+  );
+  expect(container.textContent).not.toContain('Verifica Neighbor');
+});
+
+it('usa i valori sostitutivi quando i dati opzionali del profilo mancano', async () => {
+  vi.mocked(ottieniProfiloNeighbor).mockResolvedValueOnce({
+    ...profilo,
+    dataNascita: null,
+    indirizzo: '',
+    tipoDocumento: null,
+    codiceDocumento: '',
+    immagineDocumento: null,
+  });
+  await renderElenco();
+  await clicca('Ada Rossi');
+
+  expect(container.textContent).toContain('Non indicata');
+  expect(container.textContent).toContain('Non indicato');
+  expect(container.textContent).toContain('Immagine del documento non disponibile.');
+  expect(container.querySelector('img')).toBeNull();
+});
+
+it.each([
+  ['PNG', 'iVBORw0KGgo'],
+  ['JPEG', '/9j/'],
+  ['GIF', 'R0lGOD'],
+  ['WebP', 'UklGR'],
+])('mostra l’anteprima del documento %s', async (_formato, prefisso) => {
+  vi.mocked(ottieniProfiloNeighbor).mockResolvedValueOnce({
+    ...profilo,
+    immagineDocumento: `${prefisso}sintetico`,
+  });
+  await renderElenco();
+  await clicca('Ada Rossi');
+
+  expect(container.querySelector('img')?.getAttribute('src')).toMatch(
+    /^data:image\/(png|jpeg|gif|webp);base64,/,
+  );
+});
+
+it('segnala quando il formato dell’immagine del documento non è supportato', async () => {
+  vi.mocked(ottieniProfiloNeighbor).mockResolvedValueOnce({
+    ...profilo,
+    immagineDocumento: 'formato-sintetico',
+  });
+  await renderElenco();
+  await clicca('Ada Rossi');
+
+  expect(container.querySelector('img')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    'Anteprima del documento non disponibile',
+  );
+});
+
+it('annulla la conferma senza chiamare il servizio', async () => {
+  await renderElenco();
+  await clicca('Ada Rossi');
+  await clicca('Verifica Neighbor');
+  await clicca('Annulla');
+
+  expect(container.textContent).toContain('Ada Rossi');
+  expect(container.textContent).not.toContain('Confermi la partecipazione');
+  expect(attivaNeighbor).not.toHaveBeenCalled();
+});
+
+it('ignora una nuova selezione dello stesso candidato', async () => {
+  await renderElenco();
+  await clicca('Ada Rossi');
+  await clicca('Ada Rossi');
+
+  expect(ottieniProfiloNeighbor).toHaveBeenCalledOnce();
+  expect(container.textContent).toContain('ada.rossi@example.test');
+});
+
+it('rimuove la selezione se un aggiornamento dell’elenco non la include più', async () => {
+  await renderElenco();
+  await clicca('Ada Rossi');
+  vi.mocked(ottieniNeighborsInAttesa).mockResolvedValueOnce([]);
+  await clicca('Aggiorna elenco');
+
+  expect(container.textContent).toContain('Non ci sono Neighbor in attesa di verifica.');
+  expect(container.textContent).not.toContain('ada.rossi@example.test');
+});
+
+it('mantiene la selezione se l’aggiornamento dell’elenco contiene ancora il Neighbor', async () => {
+  await renderElenco();
+  await clicca('Ada Rossi');
+  vi.mocked(ottieniNeighborsInAttesa).mockResolvedValueOnce([neighbor]);
+  await clicca('Aggiorna elenco');
+
+  expect(container.textContent).toContain('ada.rossi@example.test');
+});
+
+it('ignora i dettagli arrivati in ritardo dopo la selezione di un altro Neighbor', async () => {
+  const secondoNeighbor = {
+    codiceNeighbor: 'NB0013',
+    nome: 'Bruno',
+    cognome: 'Bianchi',
+  };
+  const secondoProfilo = {
+    ...secondoNeighbor,
+    email: 'bruno.bianchi@example.test',
+  };
+  let completaPrimoProfilo;
+  vi.mocked(ottieniNeighborsInAttesa).mockResolvedValueOnce([neighbor, secondoNeighbor]);
+  vi.mocked(ottieniProfiloNeighbor)
+    .mockReturnValueOnce(new Promise((resolve) => {
+      completaPrimoProfilo = resolve;
+    }))
+    .mockResolvedValueOnce(secondoProfilo);
+  await renderElenco();
+  await clicca('Ada Rossi');
+  await clicca('Bruno Bianchi');
+
+  expect(container.textContent).toContain('bruno.bianchi@example.test');
+  await act(async () => completaPrimoProfilo(profilo));
+  expect(container.textContent).toContain('bruno.bianchi@example.test');
+  expect(container.textContent).not.toContain('ada.rossi@example.test');
+});
+
+it('disabilita la conferma mentre l’aggiornamento dello stato è in corso', async () => {
+  let completaVerifica;
+  vi.mocked(attivaNeighbor).mockReturnValueOnce(
+    new Promise((resolve) => {
+      completaVerifica = resolve;
+    }),
+  );
+  await renderElenco();
+  await clicca('Ada Rossi');
+  await clicca('Verifica Neighbor');
+  await clicca('Conferma verifica');
+
+  const conferma = [...container.querySelectorAll('button')].find(
+    (elemento) => elemento.textContent.includes('Aggiornamento in corso'),
+  );
+  expect(conferma?.disabled).toBe(true);
+
+  await act(async () => completaVerifica());
+  expect(container.querySelector('[role="status"]')?.textContent).toContain(
+    'Verifica confermata.',
+  );
+});
