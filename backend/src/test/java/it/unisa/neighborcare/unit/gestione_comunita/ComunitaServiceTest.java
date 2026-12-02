@@ -1,6 +1,7 @@
 package it.unisa.neighborcare.unit.gestione_comunita;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,5 +35,16 @@ class ComunitaServiceTest {
         assertSame(neighbors, comunitaService.ottieniNeighborsInAttesa(ID_COMUNITA));
 
         verify(neighborDAO).trovaInAttesaPerComunita(ID_COMUNITA);
+    }
+
+    @Test
+    void propagaGliErroriDiCaricamentoDellElenco() {
+        when(neighborDAO.trovaInAttesaPerComunita(ID_COMUNITA))
+            .thenThrow(new IllegalStateException("errore sintetico di caricamento"));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> comunitaService.ottieniNeighborsInAttesa(ID_COMUNITA)
+        );
     }
 }

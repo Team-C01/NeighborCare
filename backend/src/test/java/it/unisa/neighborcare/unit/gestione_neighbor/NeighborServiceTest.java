@@ -184,6 +184,61 @@ class NeighborServiceTest {
         verify(notificaService, never()).creaNotifica(any(Notifica.class));
     }
 
+    @Test
+    void erroreNelCaricamentoDelProfiloNonAvviaLaTransizione() {
+        when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenThrow(new IllegalStateException("errore sintetico di caricamento"));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> neighborService.attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA)
+        );
+
+        verificaNessunaTransizioneONotifica();
+    }
+
+    @Test
+    void erroreNellAggiornamentoDelloStatoNonCreaNotifica() {
+        when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.of(neighborInAttesa()));
+        when(neighborDAO.aggiornaStatoInAttesa(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            StatoNeighbor.VERIFICATO
+        )).thenThrow(new IllegalStateException("errore sintetico di aggiornamento"));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> neighborService.attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA)
+        );
+
+        verify(notificaService, never()).creaNotifica(any(Notifica.class));
+    }
+
+    @Test
+    void erroreDuranteLaCreazioneDellaNotificaVienePropagato() {
+        when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.of(neighborInAttesa()));
+        when(neighborDAO.aggiornaStatoInAttesa(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            StatoNeighbor.VERIFICATO
+        )).thenReturn(true);
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenThrow(new IllegalStateException("errore sintetico di notifica"));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> neighborService.attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA)
+        );
+
+        verify(neighborDAO).aggiornaStatoInAttesa(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            StatoNeighbor.VERIFICATO
+        );
+    }
+
     private void verificaNessunaTransizioneONotifica() {
         verify(neighborDAO, never()).aggiornaStatoInAttesa(
             any(),

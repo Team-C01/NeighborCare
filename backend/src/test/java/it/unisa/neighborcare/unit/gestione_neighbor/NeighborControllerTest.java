@@ -143,6 +143,69 @@ class NeighborControllerTest {
         verify(applicationFacade, never()).attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
     }
 
+    @Test
+    void nonAccettaUnUtenteAutenticatoConRuoloDiversoSuNessunEndpoint() {
+        Authentication authentication = autenticazione(
+            coordinatore(ID_COMUNITA),
+            "ROLE_BENEFICIARIO"
+        );
+
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.ottieniNeighborsInAttesa(authentication)
+        );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.ottieniProfilo(CODICE_NEIGHBOR, authentication)
+        );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.attivaNeighbor(CODICE_NEIGHBOR, authentication)
+        );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.rifiutaNeighbor(CODICE_NEIGHBOR, authentication)
+        );
+
+        verify(applicationFacade, never()).ottieniNeighborsInAttesa(ID_COMUNITA);
+        verify(applicationFacade, never()).ottieniProfiloNeighborInAttesa(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA
+        );
+        verify(applicationFacade, never()).attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
+        verify(applicationFacade, never()).rifiutaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
+    }
+
+    @Test
+    void nonAccettaCoordinatoreSenzaComunitaSuNessunEndpoint() {
+        Authentication authentication = autenticazione(coordinatore(null), "ROLE_COORDINATORE");
+
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.ottieniNeighborsInAttesa(authentication)
+        );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.ottieniProfilo(CODICE_NEIGHBOR, authentication)
+        );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.attivaNeighbor(CODICE_NEIGHBOR, authentication)
+        );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.rifiutaNeighbor(CODICE_NEIGHBOR, authentication)
+        );
+
+        verify(applicationFacade, never()).ottieniNeighborsInAttesa(ID_COMUNITA);
+        verify(applicationFacade, never()).ottieniProfiloNeighborInAttesa(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA
+        );
+        verify(applicationFacade, never()).attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
+        verify(applicationFacade, never()).rifiutaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
+    }
+
     private static Neighbor neighbor() {
         Neighbor neighbor = new Neighbor();
         neighbor.setCodiceNeighbor(CODICE_NEIGHBOR);
