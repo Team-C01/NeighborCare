@@ -104,6 +104,26 @@ class NeighborServiceTest {
     }
 
     @Test
+    void ottieneProfiloNeighborInAttesaDellaComunita() {
+        Neighbor neighbor = neighborInAttesa();
+        when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.of(neighbor));
+
+        assertEquals(neighbor, neighborService.ottieniProfiloInAttesa(CODICE_NEIGHBOR, ID_COMUNITA));
+    }
+
+    @Test
+    void profiloNeighborInesistenteNonVieneRestituito() {
+        when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.empty());
+
+        assertThrows(
+            RuntimeException.class,
+            () -> neighborService.ottieniProfiloInAttesa(CODICE_NEIGHBOR, ID_COMUNITA)
+        );
+    }
+
+    @Test
     void rifiutoAggiornaStatoENotificaIlNeighbor() {
         when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
             .thenReturn(Optional.of(neighborInAttesa()));
@@ -126,6 +146,24 @@ class NeighborServiceTest {
         verify(notificaService).creaNotifica(notifica.capture());
         assertEquals(TipoNotifica.NEIGHBOR_RIFIUTATO, notifica.getValue().getTipoNotifica());
         assertEquals(ID_UTENTE, notifica.getValue().getIdDestinatario());
+    }
+
+    @Test
+    void transizioneCondizionaleDelRifiutoFallitaNonCreaNotifica() {
+        when(neighborDAO.trovaInAttesaPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.of(neighborInAttesa()));
+        when(neighborDAO.aggiornaStatoInAttesa(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            StatoNeighbor.RIFIUTATO
+        )).thenReturn(false);
+
+        assertThrows(
+            RuntimeException.class,
+            () -> neighborService.rifiutaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA)
+        );
+
+        verify(notificaService, never()).creaNotifica(any(Notifica.class));
     }
 
     @Test
