@@ -92,6 +92,8 @@ public class NeighborController {
         }
         if (!(authentication.getPrincipal() instanceof UtenteAutenticato utente)
             || !RuoloUtente.COORDINATORE.equals(utente.getRuolo())
+            || authentication.getAuthorities().stream()
+                .noneMatch(authority -> "ROLE_COORDINATORE".equals(authority.getAuthority()))
             || utente.getIdComunita() == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
