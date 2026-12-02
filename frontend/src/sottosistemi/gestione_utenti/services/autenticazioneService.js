@@ -1,10 +1,10 @@
-import { ErroreApi, inviaRichiestaApi } from '../../../services/apiClient.js';
+import { inviaRichiestaApi } from '../../../services/apiClient.js';
 
 export async function ottieniIdentitaCorrente() {
   try {
     return await inviaRichiestaApi('/auth/me');
   } catch (errore) {
-    if (errore instanceof ErroreApi && errore.status === 401) {
+    if (errore?.status === 401) {
       return null;
     }
     throw errore;

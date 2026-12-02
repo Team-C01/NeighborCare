@@ -17,10 +17,10 @@ function leggiTokenCsrf() {
 }
 
 export async function inviaRichiestaApi(percorso, { method = 'GET', body } = {}) {
-  const intestazioni = new Headers();
+  const intestazioni = {};
 
   if (body !== undefined) {
-    intestazioni.set('Content-Type', 'application/json');
+    intestazioni['Content-Type'] = 'application/json';
   }
 
   if (method !== 'GET' && method !== 'HEAD') {
@@ -28,7 +28,7 @@ export async function inviaRichiestaApi(percorso, { method = 'GET', body } = {})
     if (!tokenCsrf) {
       throw new Error('Token di sicurezza assente. Ricaricare la sessione e riprovare.');
     }
-    intestazioni.set('X-XSRF-TOKEN', tokenCsrf);
+    intestazioni['X-XSRF-TOKEN'] = tokenCsrf;
   }
 
   const risposta = await fetch(`${API_BASE_URL}${percorso}`, {
@@ -43,7 +43,7 @@ export async function inviaRichiestaApi(percorso, { method = 'GET', body } = {})
   }
 
   if (risposta.status === 204) {
-    return null;
+    return undefined;
   }
 
   return risposta.json();

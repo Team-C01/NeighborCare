@@ -32,9 +32,17 @@ function App() {
     setErrore('');
     try {
       aggiornaIdentita(await ottieniIdentitaCorrente());
-    } catch {
+    } catch (erroreVerifica) {
+      if (erroreVerifica?.status === 401) {
+        aggiornaIdentita(null);
+        return;
+      }
       setStato('errore');
-      setErrore('Non è stato possibile verificare la sessione. Riprova.');
+      setErrore(
+        erroreVerifica instanceof TypeError
+          ? 'Errore di rete durante la verifica della sessione. Controlla la connessione e riprova.'
+          : 'Non è stato possibile verificare la sessione. Riprova.',
+      );
     }
   }, [aggiornaIdentita]);
 
@@ -46,10 +54,18 @@ function App() {
           aggiornaIdentita(utente);
         }
       })
-      .catch(() => {
+      .catch((erroreVerifica) => {
         if (attivo) {
+          if (erroreVerifica?.status === 401) {
+            aggiornaIdentita(null);
+            return;
+          }
           setStato('errore');
-          setErrore('Non è stato possibile verificare la sessione. Riprova.');
+          setErrore(
+            erroreVerifica instanceof TypeError
+              ? 'Errore di rete durante la verifica della sessione. Controlla la connessione e riprova.'
+              : 'Non è stato possibile verificare la sessione. Riprova.',
+          );
         }
       });
 
@@ -64,11 +80,15 @@ function App() {
       aggiornaIdentita(utente);
       setMostraLogin(false);
     } catch (erroreLogin) {
-      setErrore(
-        erroreLogin.status === 401
-          ? 'Email o password non validi.'
-          : 'Accesso non riuscito. Riprova tra poco.',
-      );
+      if (erroreLogin?.status === 401) {
+        setErrore('Email o password non validi.');
+      } else if (erroreLogin?.status === 403) {
+        setErrore('Il tuo account o ruolo non è autorizzato ad accedere.');
+      } else if (erroreLogin instanceof TypeError) {
+        setErrore('Errore di rete durante l’accesso. Controlla la connessione e riprova.');
+      } else {
+        setErrore('Accesso non riuscito. Riprova tra poco.');
+      }
     }
   }
 
@@ -79,8 +99,12 @@ function App() {
       await effettuaLogout();
       aggiornaIdentita(null);
       setMostraLogin(false);
-    } catch {
-      setErrore('Non è stato possibile completare la disconnessione. Riprova.');
+    } catch (erroreLogout) {
+      setErrore(
+        erroreLogout instanceof TypeError
+          ? 'Errore di rete durante la disconnessione. Controlla la connessione e riprova.'
+          : 'Non è stato possibile completare la disconnessione. Riprova.',
+      );
     } finally {
       setLogoutInCorso(false);
     }
