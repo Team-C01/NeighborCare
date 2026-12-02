@@ -88,6 +88,26 @@ public class RichiestaDAOImpl implements RichiestaDAO {
     }
 
     @Override
+    public List<Richiesta> trovaInAttesaPerComunita(Integer idComunita) {
+        return jdbcTemplate.query(
+            "SELECT * FROM richiesta WHERE id_comunita = ? AND stato = ? ORDER BY data_creazione DESC",
+            (rs, rowNum) -> mappaRichiesta(rs),
+            idComunita,
+            StatoRichiesta.IN_ATTESA.name()
+        );
+    }
+
+    @Override
+    public int contaPerPrefissoCodice(String prefissoCodice) {
+        Integer conteggio = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM richiesta WHERE codice_richiesta LIKE ?",
+            Integer.class,
+            prefissoCodice + "%"
+        );
+        return conteggio == null ? 0 : conteggio;
+    }
+
+    @Override
     public boolean assegnaNeighbor(Integer idRichiesta, Integer idNeighbor) {
         return jdbcTemplate.update(
             "UPDATE richiesta SET id_neighbor = ?, stato = ? WHERE id_richiesta = ? AND stato = ? AND id_neighbor IS NULL",

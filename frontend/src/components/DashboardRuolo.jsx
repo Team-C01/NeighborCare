@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import NavigazioneRuolo from './NavigazioneRuolo.jsx';
+import NuovaRichiesta from '../sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx';
+import { ottieniRichiesteMie } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
 
 const RUOLI = {
   BENEFICIARIO: {
@@ -20,6 +23,43 @@ const RUOLI = {
 
 function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const dettaglioRuolo = RUOLI[identita.ruolo];
+  const [mostraForm, setMostraForm] = useState(false);
+  const [richieste, setRichieste] = useState([]);
+  const [erroreRichieste, setErroreRichieste] = useState('');
+
+  useEffect(() => {
+    if (identita.ruolo !== 'BENEFICIARIO') {
+      return;
+    }
+    let attivo = true;
+    ottieniRichiesteMie()
+      .then((elenco) => {
+        if (attivo) setRichieste(elenco);
+      })
+      .catch((erroreCaricamento) => {
+        if (attivo) {
+          setErroreRichieste(
+            erroreCaricamento instanceof TypeError
+              ? 'Errore di rete durante il caricamento delle richieste.'
+              : 'Non è stato possibile caricare le richieste.',
+          );
+        }
+      });
+    return () => { attivo = false; };
+  }, [identita.ruolo]);
+
+  function richiestaCreata(risultato) {
+    setRichieste((precedenti) => [
+      {
+        idRichiesta: null,
+        codiceRichiesta: risultato.codiceRichiesta,
+        stato: risultato.stato,
+        descrizione: '',
+      },
+      ...precedenti,
+    ]);
+    setMostraForm(false);
+  }
 
   return (
     <div className="layout-dashboard">
@@ -41,12 +81,42 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
       <div className="corpo-dashboard">
         <NavigazioneRuolo ruolo={dettaglioRuolo.nome} />
         <main className="contenuto-dashboard" id="contenuto-principale" tabIndex="-1">
+          {identita.ruolo === 'BENEFICIARIO' && !mostraForm && (
+            <section className="pannello-richieste" aria-labelledby="titolo-richieste">
+              <p className="etichetta">Le mie richieste</p>
+              <h1 id="titolo-richieste">Le mie richieste</h1>
+              {erroreRichieste && <p className="messaggio-errore" role="alert">{erroreRichieste}</p>}
+              {richieste.length === 0
+                ? <p>Non hai ancora richieste.</p>
+                : (
+                  <ul className="elenco-richieste">
+                    {richieste.map((richiesta, indice) => (
+                      <li key={richiesta.idRichiesta ?? richiesta.codiceRichiesta ?? indice}>
+                        <strong>{richiesta.codiceRichiesta}</strong>
+                        <span>{richiesta.stato}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              <button className="pulsante-primario" type="button" onClick={() => setMostraForm(true)}>
+                Crea nuova Richiesta
+              </button>
+            </section>
+          )}
+          {identita.ruolo === 'BENEFICIARIO' && mostraForm && (
+            <NuovaRichiesta
+              onAnnulla={() => setMostraForm(false)}
+              onCreata={richiestaCreata}
+            />
+          )}
+          {identita.ruolo !== 'BENEFICIARIO' && (
           <section aria-labelledby="titolo-dashboard">
             <p className="etichetta">{dettaglioRuolo.nome}</p>
             <h1 id="titolo-dashboard">{dettaglioRuolo.titolo}</h1>
             <p>{dettaglioRuolo.descrizione}</p>
             {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
           </section>
+          )}
         </main>
       </div>
     </div>

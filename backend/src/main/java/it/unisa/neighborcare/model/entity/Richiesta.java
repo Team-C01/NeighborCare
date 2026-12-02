@@ -9,6 +9,8 @@ public class Richiesta {
     private String descrizione;
     private LocalDateTime inizioFasciaConsegna;
     private LocalDateTime fineFasciaConsegna;
+    private LocalDateTime inizioFasciaRitiro;
+    private LocalDateTime fineFasciaRitiro;
     private String luogoRitiro;
     private String luogoConsegna;
     private LocalDateTime dataRitiro;
@@ -32,6 +34,10 @@ public class Richiesta {
     public void setInizioFasciaConsegna(LocalDateTime inizioFasciaConsegna) { this.inizioFasciaConsegna = inizioFasciaConsegna; }
     public LocalDateTime getFineFasciaConsegna() { return fineFasciaConsegna; }
     public void setFineFasciaConsegna(LocalDateTime fineFasciaConsegna) { this.fineFasciaConsegna = fineFasciaConsegna; }
+    public LocalDateTime getInizioFasciaRitiro() { return inizioFasciaRitiro; }
+    public void setInizioFasciaRitiro(LocalDateTime inizioFasciaRitiro) { this.inizioFasciaRitiro = inizioFasciaRitiro; }
+    public LocalDateTime getFineFasciaRitiro() { return fineFasciaRitiro; }
+    public void setFineFasciaRitiro(LocalDateTime fineFasciaRitiro) { this.fineFasciaRitiro = fineFasciaRitiro; }
     public String getLuogoRitiro() { return luogoRitiro; }
     public void setLuogoRitiro(String luogoRitiro) { this.luogoRitiro = luogoRitiro; }
     public String getLuogoConsegna() { return luogoConsegna; }
