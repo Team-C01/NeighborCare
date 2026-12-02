@@ -289,16 +289,14 @@ class AutenticazioneIntegrationTest {
     @DisplayName("Cookie di sessione e CSRF sono Secure quando la richiesta è HTTPS")
     void cookieSonoSecureQuandoRichiestaArrivaSuHttps() throws Exception {
         HttpResponse<String> csrfBootstrap = richiesta(
-                "POST",
-                "/api/auth/login",
-                """
-                        {"email":"csrf-probe@example.test","password":"invalid"}
-                        """,
+                "GET",
+                "/api/auth/me",
+                null,
                 null,
                 null,
                 true
         );
-        assertEquals(403, csrfBootstrap.statusCode());
+        assertEquals(401, csrfBootstrap.statusCode());
         String csrfSetCookie = csrfBootstrap.headers().allValues("Set-Cookie").stream()
                 .filter(value -> value.startsWith(CSRF_COOKIE + "="))
                 .findFirst()
@@ -417,15 +415,13 @@ class AutenticazioneIntegrationTest {
 
     private String tokenCsrf() throws Exception {
         HttpResponse<String> response = richiesta(
-                "POST",
-                "/api/auth/login",
-                """
-                        {"email":"csrf-probe@example.test","password":"invalid"}
-                        """,
+                "GET",
+                "/api/auth/me",
+                null,
                 null,
                 null
         );
-        assertEquals(403, response.statusCode());
+        assertEquals(401, response.statusCode());
         String setCookie = response.headers().allValues("Set-Cookie").stream()
                 .filter(value -> value.startsWith(CSRF_COOKIE + "="))
                 .findFirst()
