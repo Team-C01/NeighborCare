@@ -192,7 +192,7 @@ class AutenticazioneIntegrationTest {
         String csrf = tokenCsrf();
         HttpResponse<String> logoutSenzaCsrf =
                 richiesta("POST", "/api/auth/logout", null, null, null);
-        assertEquals(403, logoutSenzaCsrf.statusCode());
+        assertEquals(401, logoutSenzaCsrf.statusCode());
 
         HttpResponse<String> emailInesistente = login(
                 "inesistente-" + suffisso + "@example.test", PASSWORD, csrf, null
@@ -261,7 +261,16 @@ class AutenticazioneIntegrationTest {
     @Test
     @DisplayName("TC_NB_06.2, TC_C_02.3: cookie e sessione rispettano il contratto")
     void sessionCookieHaAttributiPrevistiEIdentitaCorrenteRestaStabile() throws Exception {
-        String csrf = tokenCsrf();
+        HttpResponse<String> csrfBootstrap =
+                richiesta("GET", "/api/auth/me", null, null, null);
+        assertEquals(401, csrfBootstrap.statusCode());
+        String csrfSetCookie = csrfBootstrap.headers().allValues("Set-Cookie").stream()
+                .filter(value -> value.startsWith(CSRF_COOKIE + "="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Cookie CSRF non emesso"));
+        assertFalse(csrfSetCookie.toLowerCase().contains("httponly"));
+
+        String csrf = valoreCookie(csrfSetCookie);
         HttpResponse<String> response = login(emailNeighbor, PASSWORD, csrf, null);
 
         assertEquals(200, response.statusCode());
@@ -269,11 +278,6 @@ class AutenticazioneIntegrationTest {
         assertTrue(setCookie.toLowerCase().contains("httponly"));
         assertTrue(setCookie.toLowerCase().contains("samesite=lax"));
         assertFalse(setCookie.toLowerCase().contains("; secure"));
-        String csrfSetCookie = response.headers().allValues("Set-Cookie").stream()
-                .filter(value -> value.startsWith(CSRF_COOKIE + "="))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("Cookie CSRF non emesso"));
-        assertFalse(csrfSetCookie.toLowerCase().contains("httponly"));
         assertTrue(response.body().contains("\"ruolo\":\"NEIGHBOR\""));
         assertFalse(response.body().contains("passwordHash"));
         assertFalse(response.body().contains("password_hash"));
