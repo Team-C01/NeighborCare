@@ -1,0 +1,53 @@
+.elenco-notifiche {
+  width: min(100%, 50rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  box-sizing: border-box;
+  border: 1px solid #dce5df;
+  border-radius: 1.5rem;
+  background: #fff;
+}
+
+.elenco-notifiche h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 1.8rem);
+  line-height: 1.2;
+}
+
+.notifiche-lista {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notifica {
+  min-width: 0;
+  padding: 1rem;
+  box-sizing: border-box;
+  border: 1px solid #dce5df;
+  border-radius: 0.75rem;
+  background: #f5f7f4;
+}
+
+.notifica h3 {
+  margin: 0.35rem 0;
+}
+
+.notifica p {
+  margin: 0.5rem 0;
+  color: #53645d;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notifica .notifica-tipo {
+  color: #39765b;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.notifica time {
+  color: #53645d;
+  font-size: 0.9rem;
+}
