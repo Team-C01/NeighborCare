@@ -26,7 +26,7 @@ function ElencoNotifiche() {
       }
     }
 
-    caricaNotifiche();
+    void caricaNotifiche();
     return () => controller.abort();
   }, []);
 
