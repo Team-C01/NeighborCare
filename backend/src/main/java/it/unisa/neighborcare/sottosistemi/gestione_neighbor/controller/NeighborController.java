@@ -87,10 +87,12 @@ public class NeighborController {
     }
 
     private UtenteAutenticato coordinatoreAutenticato(Authentication authentication) {
-        if (authentication == null
-            || !authentication.isAuthenticated()
-            || !(authentication.getPrincipal() instanceof UtenteAutenticato utente)
-            || !RuoloUtente.COORDINATORE.equals(utente.getRuolo())) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        if (!(authentication.getPrincipal() instanceof UtenteAutenticato utente)
+            || !RuoloUtente.COORDINATORE.equals(utente.getRuolo())
+            || utente.getIdComunita() == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return utente;
