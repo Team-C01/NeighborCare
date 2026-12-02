@@ -28,6 +28,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -156,6 +158,7 @@ class AutenticazioneIntegrationTest {
 
     @AfterEach
     void rimuoveFixtureSintetiche() {
+        SecurityContextHolder.clearContext();
         if (suffisso == null) {
             return;
         }
@@ -328,8 +331,42 @@ class AutenticazioneIntegrationTest {
         ));
 
         assertTrue(neighborDAO.disattiva(codiceNeighbor, "Disattivazione sintetica"));
-        assertFalse(autorizzazioneService.neighborDellaComunita(idComunitaPrincipale, neighbor));
-        assertFalse(autorizzazioneService.partecipanteRichiesta(idRichiesta, neighbor));
+        SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
+        securityContext.setAuthentication(neighbor);
+        SecurityContextHolder.setContext(securityContext);
+        try {
+            assertFalse(autorizzazioneService.neighborDellaComunita(
+                    idComunitaPrincipale,
+                    neighbor
+            ));
+            assertFalse(autorizzazioneService.partecipanteRichiesta(idRichiesta, neighbor));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("TC_NB_06.2: Neighbor disattivato negato con sessione attiva")
+    void testNeighborDisattivatoNegatoConSessioneAttiva() {
+        var neighbor = autenticazione(
+                idNeighbor,
+                RuoloUtente.NEIGHBOR,
+                idComunitaPrincipale
+        );
+        assertTrue(neighborDAO.disattiva(codiceNeighbor, "Disattivazione sintetica"));
+
+        SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
+        securityContext.setAuthentication(neighbor);
+        SecurityContextHolder.setContext(securityContext);
+        try {
+            assertFalse(autorizzazioneService.neighborDellaComunita(
+                    idComunitaPrincipale,
+                    neighbor
+            ));
+            assertFalse(autorizzazioneService.partecipanteRichiesta(idRichiesta, neighbor));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     private void assertLoginRuolo(
