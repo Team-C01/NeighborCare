@@ -37,7 +37,7 @@
 | Passo | Attore | Azione |
 | --- | --- | --- |
 | 3.e1 | **Sistema:** | Al momento del click su “Accetta” (passo 3), il sistema rileva che la commissione è appena stata presa in carico da un altro Neighbor. |
-| 3.e2 | **Sistema:** | Il sistema rimanda il Neighbor alla homepage e lo notifica del fatto che la richiesta non è più disponibile. |
+| 3.e2 | **Sistema:** | Il sistema rimanda il Neighbor alla bacheca delle richieste e lo notifica del fatto che la richiesta non è più disponibile. |
 
 ### Eccezione 4.e1 – Errore di connessione
 
