@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS richiesta (
     codice_richiesta VARCHAR(100) NOT NULL UNIQUE,
     tipologia_commissione VARCHAR(150) NOT NULL,
     descrizione VARCHAR(2000),
+    inizio_fascia_ritiro TIMESTAMP,
+    fine_fascia_ritiro TIMESTAMP,
     inizio_fascia_consegna TIMESTAMP,
     fine_fascia_consegna TIMESTAMP,
     luogo_ritiro VARCHAR(255),
@@ -62,6 +64,11 @@ CREATE TABLE IF NOT EXISTS richiesta (
         OR fine_fascia_consegna >= inizio_fascia_consegna
     )
 );
+
+ALTER TABLE richiesta
+    ADD COLUMN IF NOT EXISTS inizio_fascia_ritiro TIMESTAMP;
+ALTER TABLE richiesta
+    ADD COLUMN IF NOT EXISTS fine_fascia_ritiro TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS chat (
     id_chat SERIAL PRIMARY KEY,

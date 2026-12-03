@@ -290,6 +290,65 @@ button:disabled {
   line-height: 1.6;
 }
 
+.pannello-richiesta,
+.pannello-richieste {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.modulo-richiesta {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.modulo-richiesta label {
+  margin-top: 0.5rem;
+  font-weight: 700;
+}
+
+.modulo-richiesta input,
+.modulo-richiesta select,
+.modulo-richiesta textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid #66776f;
+  border-radius: 0.5rem;
+  color: #20332d;
+  background: #fff;
+  font-size: 1rem;
+}
+
+.modulo-richiesta textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.azioni-richiesta {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.elenco-richieste {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.elenco-richieste li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #dce5df;
+  border-radius: 0.5rem;
+}
+
 @media (max-width: 40rem) {
   .intestazione-dashboard {
     flex-wrap: wrap;

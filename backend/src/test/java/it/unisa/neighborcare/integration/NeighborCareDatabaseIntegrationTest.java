@@ -250,6 +250,14 @@ class NeighborCareDatabaseIntegrationTest {
         Richiesta persistita = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
         assertEquals(StatoRichiesta.ACCETTATA, persistita.getStato());
         assertEquals(idNeighbor, persistita.getIdNeighbor());
+        assertEquals(
+                LocalDateTime.of(2026, 12, 1, 10, 0),
+                persistita.getInizioFasciaRitiro()
+        );
+        assertEquals(
+                LocalDateTime.of(2026, 12, 1, 11, 0),
+                persistita.getFineFasciaRitiro()
+        );
         assertEquals(neighbor.getCodiceNeighbor(), neighborDAO.trovaPerCodice(neighbor.getCodiceNeighbor()).orElseThrow().getCodiceNeighbor());
         assertEquals(beneficiario.getCodiceBeneficiario(), beneficiarioDAO.trovaPerCodice(beneficiario.getCodiceBeneficiario()).orElseThrow().getCodiceBeneficiario());
         assertEquals(coordinatore.getCodiceCoordinatore(), coordinatoreDAO.trovaPerCodice(coordinatore.getCodiceCoordinatore()).orElseThrow().getCodiceCoordinatore());
@@ -494,6 +502,8 @@ class NeighborCareDatabaseIntegrationTest {
         richiesta.setDescrizione("Commissione sintetica per test di integrazione");
         richiesta.setLuogoRitiro("Via Roma 20, Salerno");
         richiesta.setLuogoConsegna("Via Verdi 15, Salerno");
+        richiesta.setInizioFasciaRitiro(LocalDateTime.of(2026, 12, 1, 10, 0));
+        richiesta.setFineFasciaRitiro(LocalDateTime.of(2026, 12, 1, 11, 0));
         richiesta.setStato(StatoRichiesta.IN_ATTESA);
         richiesta.setIdComunita(idComunita);
         richiesta.setIdBeneficiario(idBeneficiario);

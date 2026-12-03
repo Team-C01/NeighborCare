@@ -1,0 +1,365 @@
+package it.unisa.neighborcare.unit.gestione_richieste;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+
+import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
+import it.unisa.neighborcare.model.dao.RichiestaDAO;
+import it.unisa.neighborcare.model.entity.Beneficiario;
+import it.unisa.neighborcare.model.entity.Richiesta;
+import it.unisa.neighborcare.model.entity.StatoRichiesta;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
+import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
+
+@ExtendWith(MockitoExtension.class)
+class RichiestaServiceTest {
+    private static final int ID_UTENTE = 42;
+    private static final int ID_COMUNITA = 7;
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    @Mock
+    private RichiestaDAO richiestaDAO;
+
+    @Mock
+    private BeneficiarioDAO beneficiarioDAO;
+
+    private RichiestaService richiestaService;
+    private Authentication authentication;
+
+    @BeforeEach
+    void configuraServizioEBeneficiarioAutenticato() {
+        richiestaService = new RichiestaService(richiestaDAO, beneficiarioDAO);
+        authentication = autenticazionePerRuolo("BENEFICIARIO");
+        Beneficiario beneficiario = new Beneficiario();
+        beneficiario.setIdUtente(ID_UTENTE);
+        beneficiario.setIdComunita(ID_COMUNITA);
+        lenient().when(beneficiarioDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(beneficiario));
+    }
+
+    @Test
+    void rifiutaBeneficiarioPerRichiesteInAttesaDellaComunita() {
+        assertThrows(
+            SecurityException.class,
+            () -> richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication)
+        );
+        verify(richiestaDAO, never()).trovaInAttesaPerComunita(any());
+    }
+
+    private static Authentication autenticazionePerRuolo(String ruolo) {
+        UtenteAutenticato utenteAutenticato = new UtenteAutenticato(
+            ID_UTENTE,
+            "Utente",
+            "Sintetico",
+            "utente@example.test",
+            "hash-sintetico",
+            ruolo,
+            ID_COMUNITA,
+            true
+        );
+        return UsernamePasswordAuthenticationToken.authenticated(
+            utenteAutenticato,
+            null,
+            utenteAutenticato.getAuthorities()
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casiNonValidi")
+    void TC_B_02_rifiutaInputNonValidiSenzaCreareRichieste(
+        String idFrame,
+        DatiRichiestaDTO dati
+    ) {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> richiestaService.creaRichiesta(dati, authentication),
+            idFrame
+        );
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
+    }
+
+    @Test
+    void TC_B_02_15_creaRichiestaInAttesaConCodiceProgressivo() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        String dataRitiroTesto = dataRitiro.format(DATA);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(99);
+        when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
+
+        Richiesta creata = richiestaService.creaRichiesta(
+            datiValidi(dataRitiroTesto, dataRitiroTesto),
+            authentication
+        );
+
+        ArgumentCaptor<Richiesta> richiestaSalvata = ArgumentCaptor.forClass(Richiesta.class);
+        verify(richiestaDAO).crea(richiestaSalvata.capture());
+        Richiesta richiesta = richiestaSalvata.getValue();
+        assertEquals(
+            "REQ-" + dataRitiro.format(DateTimeFormatter.ofPattern("ddMMyyyy")) + "-0099",
+            richiesta.getCodiceRichiesta());
+        assertEquals(StatoRichiesta.IN_ATTESA, richiesta.getStato());
+        assertEquals(ID_UTENTE, richiesta.getIdBeneficiario());
+        assertEquals(ID_COMUNITA, richiesta.getIdComunita());
+        assertEquals("Ritiro spesa", richiesta.getTipologiaCommissione());
+        assertEquals("Via Roma 20, Salerno", richiesta.getLuogoRitiro());
+        assertEquals("Via Verdi 15, Salerno", richiesta.getLuogoConsegna());
+        assertEquals(richiesta.getCodiceRichiesta(), creata.getCodiceRichiesta());
+        verify(beneficiarioDAO).trovaPerIdUtente(ID_UTENTE);
+        verify(richiestaDAO).prossimoIdRichiesta();
+    }
+
+    @Test
+    void generaIdentificativoConIlContatoreMassimoConsentito() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        String dataRitiroTesto = dataRitiro.format(DATA);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(9999);
+        when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
+
+        Richiesta creata = richiestaService.creaRichiesta(
+            datiValidi(dataRitiroTesto, dataRitiroTesto),
+            authentication
+        );
+
+        assertEquals(
+            "REQ-" + dataRitiro.format(DateTimeFormatter.ofPattern("ddMMyyyy")) + "-9999",
+            creata.getCodiceRichiesta()
+        );
+        verify(richiestaDAO).crea(any(Richiesta.class));
+    }
+
+    @Test
+    void rifiutaRichiestaOltreIlContatoreMassimoSenzaPersistenza() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        String dataRitiroTesto = dataRitiro.format(DATA);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(10000);
+
+        assertThrows(
+            LimiteRichiesteRaggiuntoException.class,
+            () -> richiestaService.creaRichiesta(
+                datiValidi(dataRitiroTesto, dataRitiroTesto),
+                authentication
+            )
+        );
+
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Ritiro spesa",
+        "Ritiro beni predisposti",
+        "Piccola commissione personale",
+        "Altro"
+    })
+    void accettaLeTipologiePrevisteDalModulo(String tipologia) {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(1);
+        when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
+        DatiRichiestaDTO dati = datiValidi(dataRitiro.format(DATA), dataRitiro.format(DATA));
+        dati = new DatiRichiestaDTO(
+            tipologia,
+            dati.descrizione(),
+            dati.luogoRitiro(),
+            dati.luogoConsegna(),
+            dati.dataRitiro(),
+            dati.dataConsegna(),
+            dati.fasciaOrariaRitiro(),
+            dati.fasciaOrariaConsegna()
+        );
+
+        assertEquals(
+            tipologia,
+            richiestaService.creaRichiesta(dati, authentication).getTipologiaCommissione()
+        );
+    }
+
+    @Test
+    void restituisceRichiesteDelBeneficiarioAutenticato() {
+        Richiesta richiesta = new Richiesta();
+        richiesta.setIdBeneficiario(ID_UTENTE);
+        when(richiestaDAO.trovaPerBeneficiario(ID_UTENTE)).thenReturn(List.of(richiesta));
+
+        assertEquals(List.of(richiesta), richiestaService.ottieniRichiesteBeneficiario(authentication));
+        verify(richiestaDAO).trovaPerBeneficiario(ID_UTENTE);
+    }
+
+    @Test
+    void rendeDisponibiliAllaComunitaLeRichiesteInAttesa() {
+        Richiesta richiesta = new Richiesta();
+        richiesta.setStato(StatoRichiesta.IN_ATTESA);
+        when(richiestaDAO.trovaInAttesaPerComunita(ID_COMUNITA)).thenReturn(List.of(richiesta));
+        Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+
+        assertEquals(
+            List.of(richiesta),
+            richiestaService.ottieniRichiesteInAttesaDellaComunita(neighborAuthentication)
+        );
+        verify(richiestaDAO).trovaInAttesaPerComunita(ID_COMUNITA);
+    }
+
+    private static Stream<Arguments> casiNonValidi() {
+        LocalDate dataFutura = LocalDate.now().plusDays(30);
+        String dataFuturaTesto = dataFutura.format(DATA);
+        String dataPassata = LocalDate.now().minusDays(1).format(DATA);
+        String dataPrecedente = dataFutura.minusDays(1).format(DATA);
+        String descrizioneLunga = "x".repeat(1030);
+
+        return Stream.of(
+            Arguments.of(
+                "TC_B_02.1",
+                dati(null, "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.2",
+                dati("Ritiro spesa", "Spesa", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.3",
+                dati("Ritiro spesa", descrizioneLunga, "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.4",
+                dati("Ritiro spesa", "         ", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.5",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", null,
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.6",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.7",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    null, dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.8",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.9",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", "2027-05-23", dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.10",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataPassata, dataFuturaTesto,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.11",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, null,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.12",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataPrecedente,
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.13",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    null, "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.14",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
+                    "10:00 - 11:00", "9:00 - 10:00")
+            ),
+            Arguments.of(
+                "TC_B_02.11 - data consegna vuota",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, "",
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.11 - data consegna con soli spazi",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, "   ",
+                    "10:00 - 11:00", "11:00 - 12:00")
+            )
+        );
+    }
+
+    private static DatiRichiestaDTO datiValidi(String dataRitiro, String dataConsegna) {
+        return dati(
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            dataRitiro,
+            dataConsegna,
+            "10:00 - 11:00",
+            "11:00 - 12:00"
+        );
+    }
+
+    private static DatiRichiestaDTO dati(
+        String tipologia,
+        String descrizione,
+        String luogoRitiro,
+        String luogoConsegna,
+        String dataRitiro,
+        String dataConsegna,
+        String fasciaRitiro,
+        String fasciaConsegna
+    ) {
+        return new DatiRichiestaDTO(
+            tipologia,
+            descrizione,
+            luogoRitiro,
+            luogoConsegna,
+            dataRitiro,
+            dataConsegna,
+            fasciaRitiro,
+            fasciaConsegna
+        );
+    }
+}

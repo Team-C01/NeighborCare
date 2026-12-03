@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -26,33 +27,59 @@ public class RichiestaDAOImpl implements RichiestaDAO {
 
     @Override
     public int crea(Richiesta richiesta) {
-        String sql = """
-            INSERT INTO richiesta(codice_richiesta, tipologia_commissione, descrizione,
-                inizio_fascia_consegna, fine_fascia_consegna, luogo_ritiro, luogo_consegna,
-                data_ritiro, data_consegna, data_completamento, stato, id_comunita,
-                id_beneficiario, id_neighbor)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"id_richiesta"});
-            ps.setString(1, richiesta.getCodiceRichiesta());
-            ps.setString(2, richiesta.getTipologiaCommissione());
-            ps.setString(3, richiesta.getDescrizione());
-            ps.setObject(4, richiesta.getInizioFasciaConsegna());
-            ps.setObject(5, richiesta.getFineFasciaConsegna());
-            ps.setString(6, richiesta.getLuogoRitiro());
-            ps.setString(7, richiesta.getLuogoConsegna());
-            ps.setObject(8, richiesta.getDataRitiro());
-            ps.setObject(9, richiesta.getDataConsegna());
-            ps.setObject(10, richiesta.getDataCompletamento());
-            ps.setString(11, richiesta.getStato() == null ? StatoRichiesta.IN_ATTESA.name() : richiesta.getStato().name());
-            ps.setInt(12, richiesta.getIdComunita());
-            ps.setInt(13, richiesta.getIdBeneficiario());
-            ps.setObject(14, richiesta.getIdNeighbor());
+        boolean idAllocato = richiesta.getIdRichiesta() != null;
+        String sql = idAllocato
+            ? """
+                INSERT INTO richiesta(id_richiesta, codice_richiesta, tipologia_commissione, descrizione,
+                    inizio_fascia_ritiro, fine_fascia_ritiro, inizio_fascia_consegna,
+                    fine_fascia_consegna, luogo_ritiro, luogo_consegna,
+                    data_ritiro, data_consegna, data_completamento, stato, id_comunita,
+                    id_beneficiario, id_neighbor)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """
+            : """
+                INSERT INTO richiesta(codice_richiesta, tipologia_commissione, descrizione,
+                    inizio_fascia_ritiro, fine_fascia_ritiro, inizio_fascia_consegna,
+                    fine_fascia_consegna, luogo_ritiro, luogo_consegna,
+                    data_ritiro, data_consegna, data_completamento, stato, id_comunita,
+                    id_beneficiario, id_neighbor)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        PreparedStatementCreator creator = connection -> {
+            PreparedStatement ps = idAllocato
+                ? connection.prepareStatement(sql)
+                : connection.prepareStatement(sql, new String[]{"id_richiesta"});
+            int indice = 1;
+            if (idAllocato) {
+                ps.setInt(indice++, richiesta.getIdRichiesta());
+            }
+            ps.setString(indice++, richiesta.getCodiceRichiesta());
+            ps.setString(indice++, richiesta.getTipologiaCommissione());
+            ps.setString(indice++, richiesta.getDescrizione());
+            ps.setObject(indice++, richiesta.getInizioFasciaRitiro());
+            ps.setObject(indice++, richiesta.getFineFasciaRitiro());
+            ps.setObject(indice++, richiesta.getInizioFasciaConsegna());
+            ps.setObject(indice++, richiesta.getFineFasciaConsegna());
+            ps.setString(indice++, richiesta.getLuogoRitiro());
+            ps.setString(indice++, richiesta.getLuogoConsegna());
+            ps.setObject(indice++, richiesta.getDataRitiro());
+            ps.setObject(indice++, richiesta.getDataConsegna());
+            ps.setObject(indice++, richiesta.getDataCompletamento());
+            ps.setString(indice++, richiesta.getStato() == null
+                ? StatoRichiesta.IN_ATTESA.name()
+                : richiesta.getStato().name());
+            ps.setInt(indice++, richiesta.getIdComunita());
+            ps.setInt(indice++, richiesta.getIdBeneficiario());
+            ps.setObject(indice, richiesta.getIdNeighbor());
             return ps;
-        }, keyHolder);
-        Number key = keyHolder.getKey();
+        };
+        if (idAllocato) {
+            jdbcTemplate.update(creator);
+        } else {
+            jdbcTemplate.update(creator, keyHolder);
+        }
+        Number key = idAllocato ? richiesta.getIdRichiesta() : keyHolder.getKey();
         if (key == null) {
             throw new IllegalStateException("Impossibile ottenere id_richiesta generato");
         }
@@ -85,6 +112,28 @@ public class RichiestaDAOImpl implements RichiestaDAO {
             (rs, rowNum) -> mappaRichiesta(rs),
             idBeneficiario
         );
+    }
+
+    @Override
+    public List<Richiesta> trovaInAttesaPerComunita(Integer idComunita) {
+        return jdbcTemplate.query(
+            "SELECT * FROM richiesta WHERE id_comunita = ? AND stato = ? ORDER BY data_creazione DESC",
+            (rs, rowNum) -> mappaRichiesta(rs),
+            idComunita,
+            StatoRichiesta.IN_ATTESA.name()
+        );
+    }
+
+    @Override
+    public int prossimoIdRichiesta() {
+        Long prossimoId = jdbcTemplate.queryForObject(
+            "SELECT nextval(pg_get_serial_sequence('richiesta', 'id_richiesta'))",
+            Long.class
+        );
+        if (prossimoId == null || prossimoId > Integer.MAX_VALUE) {
+            throw new IllegalStateException("Impossibile allocare un identificativo per la richiesta");
+        }
+        return prossimoId.intValue();
     }
 
     @Override
@@ -140,6 +189,8 @@ public class RichiestaDAOImpl implements RichiestaDAO {
         richiesta.setCodiceRichiesta(rs.getString("codice_richiesta"));
         richiesta.setTipologiaCommissione(rs.getString("tipologia_commissione"));
         richiesta.setDescrizione(rs.getString("descrizione"));
+        richiesta.setInizioFasciaRitiro(localDateTime(rs, "inizio_fascia_ritiro"));
+        richiesta.setFineFasciaRitiro(localDateTime(rs, "fine_fascia_ritiro"));
         richiesta.setInizioFasciaConsegna(localDateTime(rs, "inizio_fascia_consegna"));
         richiesta.setFineFasciaConsegna(localDateTime(rs, "fine_fascia_consegna"));
         richiesta.setLuogoRitiro(rs.getString("luogo_ritiro"));
