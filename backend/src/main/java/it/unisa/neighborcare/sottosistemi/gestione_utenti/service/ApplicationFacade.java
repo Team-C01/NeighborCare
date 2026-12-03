@@ -1,19 +1,32 @@
 package it.unisa.neighborcare.sottosistemi.gestione_utenti.service;
 
+import java.util.List;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import it.unisa.neighborcare.model.entity.Neighbor;
+import it.unisa.neighborcare.sottosistemi.gestione_comunita.service.ComunitaService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.controller.IdentitaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.NeighborService;
 
 @Service
 public class ApplicationFacade {
     private final LoginService loginService;
+    private final NeighborService neighborService;
+    private final ComunitaService comunitaService;
 
-    public ApplicationFacade(LoginService loginService) {
+    public ApplicationFacade(
+        LoginService loginService,
+        NeighborService neighborService,
+        ComunitaService comunitaService
+    ) {
         this.loginService = loginService;
+        this.neighborService = neighborService;
+        this.comunitaService = comunitaService;
     }
 
     public IdentitaDTO effettuaLogin(
@@ -45,5 +58,21 @@ public class ApplicationFacade {
             utente.getRuolo(),
             utente.getIdComunita()
         );
+    }
+
+    public List<Neighbor> ottieniNeighborsInAttesa(Integer idComunita) {
+        return comunitaService.ottieniNeighborsInAttesa(idComunita);
+    }
+
+    public Neighbor ottieniProfiloNeighborInAttesa(String codiceNeighbor, Integer idComunita) {
+        return neighborService.ottieniProfiloInAttesa(codiceNeighbor, idComunita);
+    }
+
+    public void attivaNeighbor(String codiceNeighbor, Integer idComunita) {
+        neighborService.attivaNeighbor(codiceNeighbor, idComunita);
+    }
+
+    public void rifiutaNeighbor(String codiceNeighbor, Integer idComunita) {
+        neighborService.rifiutaNeighbor(codiceNeighbor, idComunita);
     }
 }

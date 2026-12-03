@@ -23,4 +23,20 @@ public class Neighbor extends UtenteRegistrato {
     public void setMotivoDisattivazione(String motivoDisattivazione) { this.motivoDisattivazione = motivoDisattivazione; }
     public Integer getIdComunita() { return idComunita; }
     public void setIdComunita(Integer idComunita) { this.idComunita = idComunita; }
+
+    public boolean verifica() {
+        if (statoNeighbor != StatoNeighbor.IN_ATTESA_DI_VERIFICA) {
+            return false;
+        }
+        statoNeighbor = StatoNeighbor.VERIFICATO;
+        return true;
+    }
+
+    public boolean rifiuta() {
+        if (statoNeighbor != StatoNeighbor.IN_ATTESA_DI_VERIFICA) {
+            return false;
+        }
+        statoNeighbor = StatoNeighbor.RIFIUTATO;
+        return true;
+    }
 }
