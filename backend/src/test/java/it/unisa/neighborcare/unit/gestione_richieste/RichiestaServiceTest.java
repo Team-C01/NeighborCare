@@ -54,25 +54,38 @@ class RichiestaServiceTest {
     @BeforeEach
     void configuraServizioEBeneficiarioAutenticato() {
         richiestaService = new RichiestaService(richiestaDAO, beneficiarioDAO);
-        UtenteAutenticato beneficiarioAutenticato = new UtenteAutenticato(
-            ID_UTENTE,
-            "Beneficiario",
-            "Sintetico",
-            "beneficiario@example.test",
-            "hash-sintetico",
-            "BENEFICIARIO",
-            ID_COMUNITA,
-            true
-        );
-        authentication = UsernamePasswordAuthenticationToken.authenticated(
-            beneficiarioAutenticato,
-            null,
-            beneficiarioAutenticato.getAuthorities()
-        );
+        authentication = autenticazionePerRuolo("BENEFICIARIO");
         Beneficiario beneficiario = new Beneficiario();
         beneficiario.setIdUtente(ID_UTENTE);
         beneficiario.setIdComunita(ID_COMUNITA);
         lenient().when(beneficiarioDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(beneficiario));
+    }
+
+    @Test
+    void rifiutaBeneficiarioPerRichiesteInAttesaDellaComunita() {
+        assertThrows(
+            SecurityException.class,
+            () -> richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication)
+        );
+        verify(richiestaDAO, never()).trovaInAttesaPerComunita(any());
+    }
+
+    private static Authentication autenticazionePerRuolo(String ruolo) {
+        UtenteAutenticato utenteAutenticato = new UtenteAutenticato(
+            ID_UTENTE,
+            "Utente",
+            "Sintetico",
+            "utente@example.test",
+            "hash-sintetico",
+            ruolo,
+            ID_COMUNITA,
+            true
+        );
+        return UsernamePasswordAuthenticationToken.authenticated(
+            utenteAutenticato,
+            null,
+            utenteAutenticato.getAuthorities()
+        );
     }
 
     @ParameterizedTest(name = "{0}")
@@ -162,10 +175,11 @@ class RichiestaServiceTest {
         Richiesta richiesta = new Richiesta();
         richiesta.setStato(StatoRichiesta.IN_ATTESA);
         when(richiestaDAO.trovaInAttesaPerComunita(ID_COMUNITA)).thenReturn(List.of(richiesta));
+        Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
 
         assertEquals(
             List.of(richiesta),
-            richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication)
+            richiestaService.ottieniRichiesteInAttesaDellaComunita(neighborAuthentication)
         );
         verify(richiestaDAO).trovaInAttesaPerComunita(ID_COMUNITA);
     }
