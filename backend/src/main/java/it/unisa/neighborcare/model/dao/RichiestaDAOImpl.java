@@ -32,17 +32,19 @@ public class RichiestaDAOImpl implements RichiestaDAO {
         String sql = idAllocato
             ? """
                 INSERT INTO richiesta(id_richiesta, codice_richiesta, tipologia_commissione, descrizione,
-                    inizio_fascia_consegna, fine_fascia_consegna, luogo_ritiro, luogo_consegna,
+                    inizio_fascia_ritiro, fine_fascia_ritiro, inizio_fascia_consegna,
+                    fine_fascia_consegna, luogo_ritiro, luogo_consegna,
                     data_ritiro, data_consegna, data_completamento, stato, id_comunita,
                     id_beneficiario, id_neighbor)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """
             : """
                 INSERT INTO richiesta(codice_richiesta, tipologia_commissione, descrizione,
-                    inizio_fascia_consegna, fine_fascia_consegna, luogo_ritiro, luogo_consegna,
+                    inizio_fascia_ritiro, fine_fascia_ritiro, inizio_fascia_consegna,
+                    fine_fascia_consegna, luogo_ritiro, luogo_consegna,
                     data_ritiro, data_consegna, data_completamento, stato, id_comunita,
                     id_beneficiario, id_neighbor)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         PreparedStatementCreator creator = connection -> {
             PreparedStatement ps = idAllocato
@@ -55,6 +57,8 @@ public class RichiestaDAOImpl implements RichiestaDAO {
             ps.setString(indice++, richiesta.getCodiceRichiesta());
             ps.setString(indice++, richiesta.getTipologiaCommissione());
             ps.setString(indice++, richiesta.getDescrizione());
+            ps.setObject(indice++, richiesta.getInizioFasciaRitiro());
+            ps.setObject(indice++, richiesta.getFineFasciaRitiro());
             ps.setObject(indice++, richiesta.getInizioFasciaConsegna());
             ps.setObject(indice++, richiesta.getFineFasciaConsegna());
             ps.setString(indice++, richiesta.getLuogoRitiro());
@@ -185,6 +189,8 @@ public class RichiestaDAOImpl implements RichiestaDAO {
         richiesta.setCodiceRichiesta(rs.getString("codice_richiesta"));
         richiesta.setTipologiaCommissione(rs.getString("tipologia_commissione"));
         richiesta.setDescrizione(rs.getString("descrizione"));
+        richiesta.setInizioFasciaRitiro(localDateTime(rs, "inizio_fascia_ritiro"));
+        richiesta.setFineFasciaRitiro(localDateTime(rs, "fine_fascia_ritiro"));
         richiesta.setInizioFasciaConsegna(localDateTime(rs, "inizio_fascia_consegna"));
         richiesta.setFineFasciaConsegna(localDateTime(rs, "fine_fascia_consegna"));
         richiesta.setLuogoRitiro(rs.getString("luogo_ritiro"));
