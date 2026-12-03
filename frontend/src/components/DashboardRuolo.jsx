@@ -22,6 +22,19 @@ const RUOLI = {
   },
 };
 
+function messaggioErroreCaricamentoRichieste(errore) {
+  if (errore?.status === 401) {
+    return 'Sessione non disponibile';
+  }
+  if (errore?.status === 403) {
+    return 'Non sei autorizzato a consultare le richieste.';
+  }
+  if (errore instanceof TypeError) {
+    return 'Errore di rete durante il caricamento delle richieste.';
+  }
+  return 'Non è stato possibile caricare le richieste.';
+}
+
 function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const dettaglioRuolo = RUOLI[identita.ruolo];
   const [mostraForm, setMostraForm] = useState(false);
@@ -39,11 +52,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
       })
       .catch((erroreCaricamento) => {
         if (attivo) {
-          setErroreRichieste(
-            erroreCaricamento instanceof TypeError
-              ? 'Errore di rete durante il caricamento delle richieste.'
-              : 'Non è stato possibile caricare le richieste.',
-          );
+          setErroreRichieste(messaggioErroreCaricamentoRichieste(erroreCaricamento));
         }
       });
     return () => { attivo = false; };
@@ -86,7 +95,9 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
             <section className="pannello-richieste" aria-labelledby="titolo-richieste">
               <p className="etichetta">Le mie richieste</p>
               <h1 id="titolo-richieste">Le mie richieste</h1>
-              {erroreRichieste && <p className="messaggio-errore" role="alert">{erroreRichieste}</p>}
+              {(errore || erroreRichieste) && (
+                <p className="messaggio-errore" role="alert">{errore || erroreRichieste}</p>
+              )}
               {richieste.length === 0
                 ? <p>Non hai ancora richieste.</p>
                 : (
