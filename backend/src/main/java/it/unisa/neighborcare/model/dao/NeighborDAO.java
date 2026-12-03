@@ -1,5 +1,6 @@
 package it.unisa.neighborcare.model.dao;
 
+import java.util.List;
 import java.util.Optional;
 
 import it.unisa.neighborcare.model.entity.Neighbor;
@@ -9,6 +10,9 @@ public interface NeighborDAO {
     int inserisci(Neighbor neighbor);
     Optional<Neighbor> trovaPerCodice(String codiceNeighbor);
     Optional<Neighbor> trovaPerIdUtente(Integer idUtente);
+    List<Neighbor> trovaInAttesaPerComunita(Integer idComunita);
+    Optional<Neighbor> trovaInAttesaPerCodiceEComunita(String codiceNeighbor, Integer idComunita);
     boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato);
+    boolean aggiornaStatoInAttesa(String codiceNeighbor, Integer idComunita, StatoNeighbor stato);
     boolean disattiva(String codiceNeighbor, String motivoDisattivazione);
 }
