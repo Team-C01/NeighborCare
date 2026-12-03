@@ -314,7 +314,9 @@ it('segnala quando il formato dell’immagine del documento non è supportato', 
 it('annulla la conferma senza chiamare il servizio', async () => {
   await renderElenco();
   await clicca('Ada Rossi');
-  await clicca('Verifica Neighbor');
+  const pulsanteVerifica = container.querySelector('.neighbor-azioni button');
+  expect(pulsanteVerifica?.textContent.trim()).toBe('Verifica Neighbor');
+  await act(async () => pulsanteVerifica.click());
   await clicca('Annulla');
 
   expect(container.textContent).toContain('Ada Rossi');
