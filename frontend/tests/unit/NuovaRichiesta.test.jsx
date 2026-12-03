@@ -1,19 +1,30 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import DashboardRuolo from '../../src/components/DashboardRuolo.jsx';
 import NuovaRichiesta from '../../src/sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx';
 
 const richiestaApi = vi.hoisted(() => ({
   creaRichiesta: vi.fn(),
+  ottieniRichiesteMie: vi.fn(),
 }));
 
 vi.mock('../../src/sottosistemi/gestione_richieste/services/richiestaService.js', () => richiestaApi);
+
+vi.mock('../../src/components/NavigazioneRuolo.jsx', () => ({
+  default: () => <nav />,
+}));
+
+vi.mock('../../src/sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx', () => ({
+  default: () => <div />,
+}));
 
 let container;
 let root;
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  richiestaApi.ottieniRichiesteMie.mockResolvedValue([]);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -33,6 +44,25 @@ afterEach(async () => {
 async function renderForm(props = {}) {
   await act(async () => root.render(<NuovaRichiesta {...props} />));
   return container;
+}
+
+async function renderDashboard() {
+  await act(async () => root.render(
+    <DashboardRuolo
+      identita={{ nome: 'Ada', cognome: 'Rossi', ruolo: 'BENEFICIARIO' }}
+      onLogout={vi.fn()}
+      logoutInCorso={false}
+    />,
+  ));
+  return container;
+}
+
+async function apriModuloDashboard() {
+  await act(async () => {
+    [...container.querySelectorAll('button')]
+      .find((pulsante) => pulsante.textContent.trim() === 'Crea nuova Richiesta')
+      .click();
+  });
 }
 
 function cambiaValore(nome, valore) {
@@ -94,11 +124,15 @@ it('TC_B_02.1 blocca la conferma con campi obbligatori mancanti', async () => {
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
 });
 
-it('invia i dati compilati e comunica la richiesta creata', async () => {
-  const risultato = { codiceRichiesta: 'REQ-23052027-0099' };
-  const onCreata = vi.fn();
+it('TC_B_02.15 mostra nella dashboard la conferma accessibile restituita dal servizio', async () => {
+  const risultato = {
+    codiceRichiesta: 'REQ-23052027-0099',
+    stato: 'IN_ATTESA',
+    messaggio: 'Richiesta REQ-23052027-0099 creata con successo',
+  };
   richiestaApi.creaRichiesta.mockResolvedValue(risultato);
-  await renderForm({ onCreata });
+  await renderDashboard();
+  await apriModuloDashboard();
   await compilaModulo();
   await inviaModulo();
 
@@ -112,7 +146,9 @@ it('invia i dati compilati e comunica la richiesta creata', async () => {
     fasciaOrariaRitiro: '10:00 - 11:00',
     fasciaOrariaConsegna: '11:00 - 12:00',
   });
-  expect(onCreata).toHaveBeenCalledWith(risultato);
+  const conferma = container.querySelector('[role="status"]');
+  expect(conferma).not.toBeNull();
+  expect(conferma.textContent).toBe(risultato.messaggio);
 });
 
 it('TC_B_02 annulla il modulo senza effettuare chiamate API', async () => {
@@ -132,11 +168,13 @@ it('TC_B_02 annulla il modulo senza effettuare chiamate API', async () => {
 
 it('TC_B_02 mostra un feedback accessibile in caso di errore di rete', async () => {
   richiestaApi.creaRichiesta.mockRejectedValue(new TypeError('network unavailable'));
-  await renderForm();
+  await renderDashboard();
+  await apriModuloDashboard();
   await compilaModulo();
   await inviaModulo();
 
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     'Errore di rete durante l’invio.',
   );
+  expect(container.querySelector('[role="status"]')).toBeNull();
 });
