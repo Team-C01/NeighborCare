@@ -34,17 +34,17 @@
 
 ### Eccezione 3.e1 – Commissione non più disponibile
 
-| Passo | Attore | Azione |
+| Passo | Attore | Azione|
 | --- | --- | --- |
-| 3.e1 | **Sistema:** | Al momento del click su “Accetta” (passo 3), il sistema rileva che la commissione è appena stata presa in carico da un altro Neighbor. |
-| 3.e2 | **Sistema:** | Il sistema rimanda il Neighbor alla bacheca delle richieste e lo notifica del fatto che la richiesta non è più disponibile. |
+| 3.e1 | **Sistema:** | Al momento del click su “Accetta” (passo 3), il sistema rileva che la commissione è appena stata presa in carico da un altro Neighbor.|
+| 3.e2 | **Sistema:** | Il sistema rimanda il Neighbor alla bacheca delle richieste e lo notifica del fatto che la richiesta non è più disponibile.|
 
 ### Eccezione 4.e1 – Errore di connessione
 
 | Passo | Attore | Azione |
 | --- | --- | --- |
-| 4.e1 | **Sistema:** | Durante il salvataggio dell'accettazione (passo 4), il sistema riscontra un errore di rete. |
-| 4.e2 | **Sistema:** | Il sistema mostra un messaggio di errore invitando il Neighbor a riprovare e lo mantiene sulla schermata di dettaglio della richiesta. |
+| 4.e1 | **Sistema:** | Durante il salvataggio dell'accettazione (passo 4), il sistema riscontra un errore di rete.|
+| 4.e2 | **Sistema:** | Il sistema mostra un messaggio di errore invitando il Neighbor a riprovare e lo mantiene sulla schermata di dettaglio della richiesta.|
 
 ## Artefatti collegati
 
