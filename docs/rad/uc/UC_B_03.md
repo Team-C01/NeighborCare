@@ -1,15 +1,15 @@
-# UC_B_03 – Crea Richiesta IA
+# UC_B_03 – CreaRichiestaIA
 
-## Crea Richiesta IA
+## CreaRichiestaIA
 
-| Campo | Valore |
-| --- | --- |
+| Campo | Valore|
+| --- | ---|
 | Identificativo | UC_B_03|
-| Nome | Crea Richiesta IA|
+| Nome | CreaRichiestaIA|
 | Descrizione | Funzione del sistema che permette al Beneficiario di creare una richiesta utilizzando linguaggio naturale tramite tecnologia speech-to-text.|
 | Attore principale | Beneficiario <br/>**Interesse**: inserire rapidamente e facilmente una richiesta di assistenza senza dover digitare manualmente i campi.|
 | Attori secondari | Nessuno.|
-| Entry condition | Il Beneficiario ha effettuato il login **AND**<br/> si trova nella sezione di inserimento di una nuova richiesta. |
+| Entry condition | Il Beneficiario ha effettuato il login **AND**<br/> si trova nella sezione di inserimento di una nuova richiesta.|
 | Exit condition on success | Il sistema compila correttamente il form della richiesta partendo dall'audio **AND**<br/> il Beneficiario conferma **AND**<br/> la richiesta viene pubblicata.|
 | Exit condition on failure | La richiesta non viene creata (es. audio incomprensibile, elaborazione fallita) **AND**<br/> il Beneficiario viene invitato a riprovare o a procedere con l'inserimento manuale.|
 | Extension point | Nessuno.|
@@ -18,7 +18,7 @@
 ### Flusso principale
 
 | Passo | Attore | Azione|
-| --- | --- | --- |
+| --- | --- | ---|
 | 1 | **Beneficiario:** | Il Beneficiario attiva il comando per l'inserimento vocale (microfono).|
 | 2 | **Sistema:** | Il sistema verifica che il permesso di accesso al microfono risulti Concesso. In caso positivo, si pone in ascolto e avvia la registrazione dell'audio in ingresso.|
 | 3 | **Beneficiario:** | Il Beneficiario descrive a voce i campi del form e ferma la registrazione.|
@@ -28,7 +28,7 @@
 
 ### Flusso alternativo 5.a1 – Modifica Manuale
 
-| Passo | Attore | Azione |
+| Passo | Attore | Azione|
 | --- | --- | ---|
 | 5.a1 | **Beneficiario:** | Il Beneficiario, leggendo il riepilogo generato dall'IA al passo 4, nota un'inesattezza e decide di modificare manualmente il campo errato (tipologia, descrizione, luogo di ritiro e di consegna, data o fascia oraria).|
 | 5.a2 | **Sistema:** | Il sistema valida i campi modificati verificando le medesime condizioni di obbligatorietà, formato, lunghezza e coerenza definite al passo 4 (allineate a UC_B_01). Se tutti i campi sono validi, aggiorna il riepilogo a schermo e richiede una nuova conferma.|

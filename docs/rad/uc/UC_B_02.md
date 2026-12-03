@@ -1,15 +1,15 @@
-# UC_B_02 – Utilizzo Chat
+# UC_B_02 – UtilizzaChatBeneficiario
 
-## Utilizzo Chat
+## UtilizzaChatBeneficiario
 
 | Campo | Valore|
 | --- | ---|
 | Identificativo | UC_B_02|
-| Nome | Utilizzo Chat|
+| Nome | UtilizzaChatBeneficiario|
 | Descrizione | Il Beneficiario deve poter utilizzare la chat con il Neighbor.|
 | Attore principale | Beneficiario <br/>**Interesse**: utilizzare la chat per comunicare eventuali informazioni aggiuntive al Neighbor.|
 | Attori secondari | Neighbor <br/>**Interesse**: scambiare messaggi con il Beneficiario per chiedere informazioni o segnalare eventuali anomalie.|
-| Entry condition | Il Beneficiario ha effettuato il login all'applicazione **AND** esiste una richiesta attiva creata dal Beneficiario **AND**<br/> un Neighbor ha accettato la richiesta.|
+| Entry condition | Il Beneficiario ha effettuato il login all'applicazione **AND**<br/> esiste una richiesta attiva creata dal Beneficiario **AND**<br/> un Neighbor ha accettato la richiesta.|
 | Exit condition on success | Il messaggio inviato dal Beneficiario viene salvato dal sistema **AND**<br/> viene recapitato al Neighbor generando una notifica.|
 | Exit condition on failure | Il sistema mantiene il testo digitato nel campo di composizione **AND**<br/> mostra un messaggio di errore al Beneficiario, lasciando lo stato della richiesta e la cronologia della chat inalterati.|
 | Extension point | Nessuno.|
@@ -21,8 +21,8 @@
 | --- | --- | ---|
 | 1 | **Beneficiario:** | Il Beneficiario seleziona la propria richiesta attiva dalla schermata principale per visualizzarne le informazioni e ne apre la chat integrata.|
 | 2 | **Sistema:** | Il sistema abilita il campo di inserimento testo “Messaggio” per la commissione selezionata.|
-| 3 | **Beneficiario:** | Il Beneficiario scrive il messaggio e aziona il comando di invio.|
-| 4 | **Sistema:** | Il sistema convalida: <ul> <li>**Messaggio**: obbligatorio, non solo spazi, min 1 – max 255 caratteri;</li> </ul> lo registra, aggiorna la vista della chat del Beneficiario e invia una notifica di “Messaggio ricevuto” al Neighbor. Il sistema aggiorna la schermata di chat del Neighbor e gli mostra il nuovo messaggio ricevuto.|
+| 3 | **Beneficiario:** | Il Beneficiario scrive il messaggio e aziona il comando di invio|
+| 4 | **Sistema:** | Il sistema convalida: <ul> <li>**Messaggio**: obbligatorio, non solo spazi, min 1 – max 255 caratteri;</li> </ul> lo registra, aggiorna la vista della chat del Beneficiario e invia una notifica di “Messaggio ricevuto” al Neighbor. <br/>Il sistema aggiorna la schermata di chat del Neighbor e gli mostra il nuovo messaggio ricevuto.|
 
 ### Flusso alternativo 1.a1 – Consultazione cronologia
 
@@ -43,7 +43,7 @@
 
 | Passo | Attore | Azione|
 | --- | --- | ---|
-| 4.e1 | **Sistema:** | Durante la fase di invio del messaggio, il sistema rileva l’assenza di connessione internet sul dispositivo del Beneficiario. Il sistema mostra un avviso d'errore e contrassegna il messaggio con un'icona di errore, consentendo al Beneficiario di riprovare l'invio.|
+| 4.e1 | **Sistema:** | Durante la fase di invio del messaggio, il sistema rileva l’assenza di connessione internet sul dispositivo del Beneficiario. <br/>Il sistema mostra un avviso d'errore e contrassegna il messaggio con un'icona di errore, consentendo al Beneficiario di riprovare l'invio.|
 
 ### Eccezione 3.e1 – Invio messaggio vuoto
 
