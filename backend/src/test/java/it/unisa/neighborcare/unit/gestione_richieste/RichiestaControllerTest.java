@@ -1,10 +1,14 @@
 package it.unisa.neighborcare.unit.gestione_richieste;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.RecordComponent;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -19,6 +23,7 @@ import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.ErroreRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDisponibileDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaController;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RisultatoCreazioneRichiestaDTO;
@@ -81,14 +86,43 @@ class RichiestaControllerTest {
     @Test
     void comunitaRestituisceLeRichiestePerIlMatching() {
         Richiesta richiesta = richiesta("REQ-23052027-0099");
+        richiesta.setDataRitiro(LocalDateTime.of(2027, 5, 23, 10, 0));
+        richiesta.setDataConsegna(LocalDateTime.of(2027, 5, 23, 11, 0));
+        richiesta.setInizioFasciaRitiro(LocalDateTime.of(2027, 5, 23, 10, 0));
+        richiesta.setFineFasciaRitiro(LocalDateTime.of(2027, 5, 23, 11, 0));
         when(richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication))
             .thenReturn(List.of(richiesta));
 
-        List<RichiestaDTO> risposta = richiestaController.dellaComunita(authentication);
+        List<RichiestaDisponibileDTO> risposta = richiestaController.dellaComunita(authentication);
 
         assertEquals(1, risposta.size());
         assertEquals("REQ-23052027-0099", risposta.get(0).codiceRichiesta());
+        assertEquals(LocalDateTime.of(2027, 5, 23, 10, 0), risposta.get(0).dataRitiro());
+        assertEquals(LocalDateTime.of(2027, 5, 23, 11, 0), risposta.get(0).dataConsegna());
+        assertEquals(LocalDateTime.of(2027, 5, 23, 10, 0), risposta.get(0).inizioFasciaRitiro());
+        assertEquals(LocalDateTime.of(2027, 5, 23, 11, 0), risposta.get(0).fineFasciaRitiro());
         assertEquals("IN_ATTESA", risposta.get(0).stato());
+        List<String> campiPubblici = Arrays.stream(RichiestaDisponibileDTO.class.getRecordComponents())
+            .map(RecordComponent::getName)
+            .toList();
+        assertEquals(
+            List.of(
+                "idRichiesta",
+                "codiceRichiesta",
+                "tipologiaCommissione",
+                "dataRitiro",
+                "dataConsegna",
+                "inizioFasciaRitiro",
+                "fineFasciaRitiro",
+                "inizioFasciaConsegna",
+                "fineFasciaConsegna",
+                "stato"
+            ),
+            campiPubblici
+        );
+        assertFalse(campiPubblici.contains("descrizione"));
+        assertFalse(campiPubblici.contains("luogoRitiro"));
+        assertFalse(campiPubblici.contains("luogoConsegna"));
         verify(richiestaService).ottieniRichiesteInAttesaDellaComunita(authentication);
     }
 

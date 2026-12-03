@@ -93,8 +93,7 @@ class RichiestaServiceTest {
     void TC_B_02_15_creaRichiestaInAttesaConCodiceProgressivo() {
         LocalDate dataRitiro = LocalDate.now().plusDays(30);
         String dataRitiroTesto = dataRitiro.format(DATA);
-        String prefisso = "REQ-" + dataRitiro.format(DateTimeFormatter.ofPattern("ddMMyyyy")) + "-";
-        when(richiestaDAO.contaPerPrefissoCodice(prefisso)).thenReturn(98);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(99);
         when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
 
         Richiesta creata = richiestaService.creaRichiesta(
@@ -116,6 +115,7 @@ class RichiestaServiceTest {
         assertEquals("Via Verdi 15, Salerno", richiesta.getLuogoConsegna());
         assertEquals(richiesta.getCodiceRichiesta(), creata.getCodiceRichiesta());
         verify(beneficiarioDAO).trovaPerIdUtente(ID_UTENTE);
+        verify(richiestaDAO).prossimoIdRichiesta();
     }
 
     @ParameterizedTest
@@ -127,8 +127,7 @@ class RichiestaServiceTest {
     })
     void accettaLeTipologiePrevisteDalModulo(String tipologia) {
         LocalDate dataRitiro = LocalDate.now().plusDays(30);
-        String prefisso = "REQ-" + dataRitiro.format(DateTimeFormatter.ofPattern("ddMMyyyy")) + "-";
-        when(richiestaDAO.contaPerPrefissoCodice(prefisso)).thenReturn(0);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(1);
         when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
         DatiRichiestaDTO dati = datiValidi(dataRitiro.format(DATA), dataRitiro.format(DATA));
         dati = new DatiRichiestaDTO(
@@ -230,7 +229,7 @@ class RichiestaServiceTest {
             Arguments.of(
                 "TC_B_02.9",
                 dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
-                    "Via Verdi 15, Salerno", "2099-05-23", dataFuturaTesto,
+                    "Via Verdi 15, Salerno", "2027-05-23", dataFuturaTesto,
                     "10:00 - 11:00", "11:00 - 12:00")
             ),
             Arguments.of(
@@ -262,6 +261,18 @@ class RichiestaServiceTest {
                 dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
                     "Via Verdi 15, Salerno", dataFuturaTesto, dataFuturaTesto,
                     "10:00 - 11:00", "9:00 - 10:00")
+            ),
+            Arguments.of(
+                "TC_B_02.11 - data consegna vuota",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, "",
+                    "10:00 - 11:00", "11:00 - 12:00")
+            ),
+            Arguments.of(
+                "TC_B_02.11 - data consegna con soli spazi",
+                dati("Ritiro spesa", "Ritiro di una spesa già preparata", "Via Roma 20, Salerno",
+                    "Via Verdi 15, Salerno", dataFuturaTesto, "   ",
+                    "10:00 - 11:00", "11:00 - 12:00")
             )
         );
     }
