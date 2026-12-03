@@ -40,6 +40,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const [mostraForm, setMostraForm] = useState(false);
   const [richieste, setRichieste] = useState([]);
   const [erroreRichieste, setErroreRichieste] = useState('');
+  const [confermaCreazione, setConfermaCreazione] = useState('');
 
   useEffect(() => {
     if (identita.ruolo !== 'BENEFICIARIO') {
@@ -68,6 +69,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
       },
       ...precedenti,
     ]);
+    setConfermaCreazione(risultato.messaggio || 'Richiesta creata con successo.');
     setMostraForm(false);
   }
 
@@ -95,6 +97,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
             <section className="pannello-richieste" aria-labelledby="titolo-richieste">
               <p className="etichetta">Le mie richieste</p>
               <h1 id="titolo-richieste">Le mie richieste</h1>
+              {confermaCreazione && <p role="status">{confermaCreazione}</p>}
               {(errore || erroreRichieste) && (
                 <p className="messaggio-errore" role="alert">{errore || erroreRichieste}</p>
               )}
@@ -110,7 +113,14 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
                     ))}
                   </ul>
                 )}
-              <button className="pulsante-primario" type="button" onClick={() => setMostraForm(true)}>
+              <button
+                className="pulsante-primario"
+                type="button"
+                onClick={() => {
+                  setConfermaCreazione('');
+                  setMostraForm(true);
+                }}
+              >
                 Crea nuova Richiesta
               </button>
             </section>
