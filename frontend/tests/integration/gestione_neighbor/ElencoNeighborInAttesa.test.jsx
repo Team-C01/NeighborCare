@@ -93,7 +93,9 @@ it('TC_C_02.2 mostra l’errore e conserva il candidato se non è più in attesa
     'Il Neighbor non è più in attesa.',
   );
   expect(container.textContent).toContain('Ada Rossi');
-  expect(container.textContent).not.toContain('Verifica confermata.');
+  expect(container.textContent).not.toContain(
+    'Account del Neighbor attivato e impostato su Verificato con successo',
+  );
 });
 
 it('TC_C_02.3 verifica il candidato, lo rimuove e mostra conferma', async () => {
@@ -105,7 +107,7 @@ it('TC_C_02.3 verifica il candidato, lo rimuove e mostra conferma', async () => 
   expect(attivaNeighbor).toHaveBeenCalledWith('NB0012');
   expect(container.textContent).not.toContain('Ada Rossi');
   expect(container.querySelector('[role="status"]')?.textContent).toContain(
-    'Verifica confermata.',
+    'Account del Neighbor attivato e impostato su Verificato con successo',
   );
 });
 
@@ -154,7 +156,9 @@ it('conserva il candidato e segnala il fallimento dell’aggiornamento', async (
     'Impossibile aggiornare lo stato del Neighbor.',
   );
   expect(container.textContent).toContain('Ada Rossi');
-  expect(container.textContent).not.toContain('Verifica confermata.');
+  expect(container.textContent).not.toContain(
+    'Account del Neighbor attivato e impostato su Verificato con successo',
+  );
 });
 
 it('conserva il candidato e segnala il fallimento del rifiuto', async () => {
@@ -398,6 +402,6 @@ it('disabilita la conferma mentre l’aggiornamento dello stato è in corso', as
 
   await act(async () => completaVerifica());
   expect(container.querySelector('[role="status"]')?.textContent).toContain(
-    'Verifica confermata.',
+    'Account del Neighbor attivato e impostato su Verificato con successo',
   );
 });
