@@ -47,9 +47,9 @@ public class RichiestaController {
     }
 
     @GetMapping("/comunita")
-    public List<RichiestaDTO> dellaComunita(Authentication authentication) {
+    public List<RichiestaDisponibileDTO> dellaComunita(Authentication authentication) {
         return richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication).stream()
-            .map(RichiestaDTO::daEntita)
+            .map(RichiestaDisponibileDTO::daEntita)
             .toList();
     }
 

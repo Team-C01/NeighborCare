@@ -30,6 +30,15 @@ const VALORI_INIZIALI = {
   fasciaOrariaConsegna: '',
 };
 
+function formatoDataApi(dataIso) {
+  const corrispondenza = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataIso);
+  if (!corrispondenza) {
+    throw new Error('Formato data del modulo non valido');
+  }
+  const [, anno, mese, giorno] = corrispondenza;
+  return `${giorno}/${mese}/${anno}`;
+}
+
 function NuovaRichiesta({ onAnnulla, onCreata }) {
   const [dati, setDati] = useState(VALORI_INIZIALI);
   const [errore, setErrore] = useState('');
@@ -56,7 +65,11 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
 
     setInvioInCorso(true);
     try {
-      const risultato = await creaRichiesta(dati);
+      const risultato = await creaRichiesta({
+        ...dati,
+        dataRitiro: formatoDataApi(dati.dataRitiro),
+        dataConsegna: formatoDataApi(dati.dataConsegna),
+      });
       onCreata(risultato);
     } catch (erroreInvio) {
       if (erroreInvio instanceof TypeError) {

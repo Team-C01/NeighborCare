@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutentic
 
 @Service
 public class RichiestaService {
-    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATA_CODICE = DateTimeFormatter.ofPattern("ddMMyyyy");
     private static final Set<String> TIPOLOGIE = Set.of(
         "Ritiro spesa",
         "Ritiro beni predisposti",
@@ -34,6 +34,11 @@ public class RichiestaService {
     private final RichiestaDAO richiestaDAO;
     private final BeneficiarioDAO beneficiarioDAO;
     private final Clock clock;
+    private final ValidatoreCampo obbligatorio = creaValidatore(new CampoObbligatorioStrategy());
+    private final ValidatoreCampo descrizione = creaValidatore(new DescrizioneValidationStrategy());
+    private final ValidatoreCampo indirizzo = creaValidatore(new IndirizzoValidationStrategy());
+    private final ValidatoreCampo data = creaValidatore(new DataValidationStrategy());
+    private final ValidatoreCampo fasciaOraria = creaValidatore(new FasciaOrariaValidationStrategy());
 
     @Autowired
     public RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO) {
@@ -64,15 +69,16 @@ public class RichiestaService {
         LocalTime inizioConsegna = inizioFascia(dati.fasciaOrariaConsegna());
         LocalTime fineConsegna = fineFascia(dati.fasciaOrariaConsegna());
 
-        String dataCodice = dataRitiro.format(DateTimeFormatter.ofPattern("ddMMyyyy"));
+        String dataCodice = dataRitiro.format(DATA_CODICE);
         String prefisso = "REQ-" + dataCodice + "-";
-        int numero = richiestaDAO.contaPerPrefissoCodice(prefisso) + 1;
-        if (numero > 9999) {
+        int numero = richiestaDAO.prossimoIdRichiesta();
+        if (numero < 1 || numero > 9999) {
             throw new IllegalStateException("Contatore richieste esaurito");
         }
-        String codice = prefisso + String.format("%04d", numero);
+        String codice = prefisso + String.format(Locale.ROOT, "%04d", numero);
 
         Richiesta richiesta = new Richiesta();
+        richiesta.setIdRichiesta(numero);
         richiesta.setCodiceRichiesta(codice);
         richiesta.setTipologiaCommissione(dati.tipologiaCommissione());
         richiesta.setDescrizione(dati.descrizione().trim());
@@ -114,34 +120,40 @@ public class RichiestaService {
         if (dati == null) {
             throw new IllegalArgumentException("Dati richiesta mancanti");
         }
-        ValidatoreCampo obbligatorio = new ValidatoreCampo();
-        obbligatorio.setStrategia(new CampoObbligatorioStrategy());
-
-        if (dati.tipologiaCommissione() == null
+        if (!obbligatorio.eseguiValidazione(dati.tipologiaCommissione())
             || !TIPOLOGIE.contains(dati.tipologiaCommissione())) {
             throw new IllegalArgumentException("Tipologia commissione non valida");
         }
         if (!obbligatorio.eseguiValidazione(dati.descrizione())
-            || dati.descrizione().trim().length() < 10
-            || dati.descrizione().trim().length() > 1025) {
+            || !descrizione.eseguiValidazione(dati.descrizione())) {
             throw new IllegalArgumentException("Descrizione non valida");
         }
-        if (!indirizzoValido(dati.luogoRitiro())) {
+        if (!obbligatorio.eseguiValidazione(dati.luogoRitiro())
+            || !indirizzo.eseguiValidazione(dati.luogoRitiro())) {
             throw new IllegalArgumentException("Luogo di ritiro non valido");
         }
-        if (!indirizzoValido(dati.luogoConsegna())) {
+        if (!obbligatorio.eseguiValidazione(dati.luogoConsegna())
+            || !indirizzo.eseguiValidazione(dati.luogoConsegna())) {
             throw new IllegalArgumentException("Luogo di consegna non valido");
+        }
+        if (!data.eseguiValidazione(dati.dataRitiro())) {
+            throw new IllegalArgumentException("Data ritiro non valida");
+        }
+        if (!data.eseguiValidazione(dati.dataConsegna())) {
+            throw new IllegalArgumentException("Data consegna non valida");
+        }
+        if (!obbligatorio.eseguiValidazione(dati.fasciaOrariaRitiro())
+            || !fasciaOraria.eseguiValidazione(dati.fasciaOrariaRitiro())) {
+            throw new IllegalArgumentException("Fascia oraria ritiro non valida");
+        }
+        if (!obbligatorio.eseguiValidazione(dati.fasciaOrariaConsegna())
+            || !fasciaOraria.eseguiValidazione(dati.fasciaOrariaConsegna())) {
+            throw new IllegalArgumentException("Fascia oraria consegna non valida");
         }
 
         LocalDate oggi = LocalDate.now(clock);
-        LocalDate ritiro;
-        LocalDate consegna;
-        try {
-            ritiro = parseData(dati.dataRitiro());
-            consegna = parseData(dati.dataConsegna());
-        } catch (DateTimeParseException errore) {
-            throw new IllegalArgumentException("Formato data non valido");
-        }
+        LocalDate ritiro = parseData(dati.dataRitiro());
+        LocalDate consegna = parseData(dati.dataConsegna());
         if (ritiro.isBefore(oggi)) {
             throw new IllegalArgumentException("Data ritiro precedente alla data odierna");
         }
@@ -149,44 +161,28 @@ public class RichiestaService {
             throw new IllegalArgumentException("Data consegna non valida");
         }
 
-        FasciaOrariaValidationStrategy fasce = new FasciaOrariaValidationStrategy();
-        if (!fasce.valida(dati.fasciaOrariaRitiro())) {
-            throw new IllegalArgumentException("Fascia oraria ritiro non valida");
-        }
-        if (!fasce.valida(dati.fasciaOrariaConsegna())) {
-            throw new IllegalArgumentException("Fascia oraria consegna non valida");
-        }
         if (consegna.equals(ritiro)
             && inizioFascia(dati.fasciaOrariaConsegna()).isBefore(fineFascia(dati.fasciaOrariaRitiro()))) {
             throw new IllegalArgumentException("Fascia oraria consegna precedente al ritiro");
         }
     }
 
-    private boolean indirizzoValido(String indirizzo) {
-        if (indirizzo == null || indirizzo.trim().length() < 1
-            || indirizzo.trim().length() > 255) {
-            return false;
-        }
-        String[] parti = indirizzo.split(",", -1);
-        return parti.length == 2
-            && parti[0].trim().matches(".+\\s+\\d+[a-zA-Z]?")
-            && !parti[1].trim().isEmpty();
+    private static ValidatoreCampo creaValidatore(ValidationStrategy strategia) {
+        ValidatoreCampo validatore = new ValidatoreCampo();
+        validatore.setStrategia(strategia);
+        return validatore;
     }
 
     private LocalTime inizioFascia(String fascia) {
-        return LocalTime.parse(fascia.split("\\s*-\\s*")[0]);
+        return FasciaOrariaValidationStrategy.inizio(fascia);
     }
 
     private LocalTime fineFascia(String fascia) {
-        return LocalTime.parse(fascia.split("\\s*-\\s*")[1]);
+        return FasciaOrariaValidationStrategy.fine(fascia);
     }
 
     private LocalDate parseData(String valore) {
-        try {
-            return LocalDate.parse(valore, DATA);
-        } catch (DateTimeParseException ignorato) {
-            return LocalDate.parse(valore);
-        }
+        return DataValidationStrategy.parseData(valore);
     }
 
     private UtenteAutenticato utenteAutenticato(Authentication authentication) {

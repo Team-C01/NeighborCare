@@ -12,7 +12,11 @@ public interface RichiestaDAO {
     Optional<Richiesta> trovaPerCodice(String codiceRichiesta);
     List<Richiesta> trovaPerBeneficiario(Integer idBeneficiario);
     List<Richiesta> trovaInAttesaPerComunita(Integer idComunita);
-    int contaPerPrefissoCodice(String prefissoCodice);
+    int prossimoIdRichiesta();
+    @Deprecated
+    default int contaPerPrefissoCodice(String prefissoCodice) {
+        throw new UnsupportedOperationException("La numerazione delle richieste usa la sequence globale");
+    }
     boolean assegnaNeighbor(Integer idRichiesta, Integer idNeighbor);
     boolean aggiornaStato(Integer idRichiesta, StatoRichiesta stato);
 }
