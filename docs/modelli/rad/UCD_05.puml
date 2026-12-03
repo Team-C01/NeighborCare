@@ -13,17 +13,16 @@ package "Gestione Neighbor" {
     usecase "VisualizzaAreaPersonaleNeighbor" as UC2
     usecase "PermettiLocalizzazione" as UC3
     usecase "InserisciTragitto" as UC4
-    usecase "ApriChatNeighbor" as UC5
+    usecase "UtilizzaChatNeighbor" as UC5
     usecase "VisualizzaCronologiaRichieste" as UC6
     usecase "VisualizzaNuoveRichieste" as UC7
     usecase "ModificaDatiPersonaliNeighbor" as UC8
     usecase "SegnalaRitiro" as UC9
     usecase "SegnalaConsegna" as UC10
-    usecase "InviaMessaggioNeighbor" as UC11
-    usecase "VisualizzaDettagliRichiesta" as UC12
-    usecase "VisualizzaNotificheNeighbor" as UC13
-    usecase "AccettaRichiesta" as UC14
-    usecase "SegnalaAnomaliaNeighbor" as UC15
+    usecase "VisualizzaDettagliRichiesta" as UC11
+    usecase "VisualizzaNotificheNeighbor" as UC12
+    usecase "AccettaRichiesta" as UC13
+    usecase "SegnalaAnomaliaNeighbor" as UC14
 }
 
 Neighbor -- UC1
@@ -40,6 +39,5 @@ Neighbor -- UC11
 Neighbor -- UC12
 Neighbor -- UC13
 Neighbor -- UC14
-Neighbor -- UC15
 
 @enduml

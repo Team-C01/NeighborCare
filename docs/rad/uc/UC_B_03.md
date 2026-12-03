@@ -1,11 +1,11 @@
-# UC_B_03 – Crea Richiesta IA
+# UC_B_03 – CreaRichiestaIA
 
-## Crea Richiesta IA
+## CreaRichiestaIA
 
 | Campo | Valore |
 | --- | --- |
 | Identificativo | UC_B_03 |
-| Nome | Crea Richiesta IA |
+| Nome | CreaRichiestaIA|
 | Descrizione | Funzione del sistema che permette al Beneficiario di creare una richiesta utilizzando linguaggio naturale tramite tecnologia speech-to-text. |
 | Attore principale | Beneficiario <br/>**Interesse**: inserire rapidamente e facilmente una richiesta di assistenza senza dover digitare manualmente i campi. |
 | Attori secondari | Nessuno. |
