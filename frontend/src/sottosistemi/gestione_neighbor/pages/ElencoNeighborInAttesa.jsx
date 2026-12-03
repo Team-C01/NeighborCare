@@ -131,7 +131,7 @@ function ElencoNeighborInAttesa() {
       setAzioneConferma(null);
       setMessaggio(
         azioneConferma === 'verifica'
-          ? 'Verifica confermata. Il Neighbor è stato rimosso dall’elenco.'
+          ? 'Account del Neighbor attivato e impostato su Verificato con successo'
           : 'Rifiuto registrato. Il Neighbor è stato rimosso dall’elenco.',
       );
     } catch (errore) {
