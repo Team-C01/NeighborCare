@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import it.unisa.neighborcare.model.entity.Richiesta;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 
 @RestController
@@ -56,6 +57,14 @@ public class RichiestaController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErroreRichiestaDTO> datiNonValidi(IllegalArgumentException errore) {
         return ResponseEntity.badRequest().body(new ErroreRichiestaDTO(errore.getMessage()));
+    }
+
+    @ExceptionHandler(LimiteRichiesteRaggiuntoException.class)
+    public ResponseEntity<ErroreRichiestaDTO> limiteRichiesteRaggiunto(
+        LimiteRichiesteRaggiuntoException errore
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(new ErroreRichiestaDTO(errore.getMessage()));
     }
 
     @ExceptionHandler(SecurityException.class)

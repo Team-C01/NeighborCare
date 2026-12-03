@@ -72,7 +72,10 @@ public class RichiestaService {
         String dataCodice = dataRitiro.format(DATA_CODICE);
         String prefisso = "REQ-" + dataCodice + "-";
         int numero = richiestaDAO.prossimoIdRichiesta();
-        if (numero < 1 || numero > 9999) {
+        if (numero > 9999) {
+            throw new LimiteRichiesteRaggiuntoException();
+        }
+        if (numero < 1) {
             throw new IllegalStateException("Contatore richieste esaurito");
         }
         String codice = prefisso + String.format(Locale.ROOT, "%04d", numero);
