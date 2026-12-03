@@ -33,6 +33,7 @@ import it.unisa.neighborcare.model.entity.Beneficiario;
 import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
 
@@ -129,6 +130,42 @@ class RichiestaServiceTest {
         assertEquals(richiesta.getCodiceRichiesta(), creata.getCodiceRichiesta());
         verify(beneficiarioDAO).trovaPerIdUtente(ID_UTENTE);
         verify(richiestaDAO).prossimoIdRichiesta();
+    }
+
+    @Test
+    void generaIdentificativoConIlContatoreMassimoConsentito() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        String dataRitiroTesto = dataRitiro.format(DATA);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(9999);
+        when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
+
+        Richiesta creata = richiestaService.creaRichiesta(
+            datiValidi(dataRitiroTesto, dataRitiroTesto),
+            authentication
+        );
+
+        assertEquals(
+            "REQ-" + dataRitiro.format(DateTimeFormatter.ofPattern("ddMMyyyy")) + "-9999",
+            creata.getCodiceRichiesta()
+        );
+        verify(richiestaDAO).crea(any(Richiesta.class));
+    }
+
+    @Test
+    void rifiutaRichiestaOltreIlContatoreMassimoSenzaPersistenza() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        String dataRitiroTesto = dataRitiro.format(DATA);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(10000);
+
+        assertThrows(
+            LimiteRichiesteRaggiuntoException.class,
+            () -> richiestaService.creaRichiesta(
+                datiValidi(dataRitiroTesto, dataRitiroTesto),
+                authentication
+            )
+        );
+
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
     }
 
     @ParameterizedTest

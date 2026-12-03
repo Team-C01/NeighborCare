@@ -3,8 +3,13 @@ package it.unisa.neighborcare.unit.gestione_richieste;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.lang.reflect.RecordComponent;
 import java.time.LocalDateTime;
@@ -17,7 +22,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
@@ -27,6 +35,7 @@ import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.Richiest
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaController;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RisultatoCreazioneRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 
 @ExtendWith(MockitoExtension.class)
@@ -134,6 +143,33 @@ class RichiestaControllerTest {
         ErroreRichiestaDTO errore = risposta.getBody();
         assertNotNull(errore);
         assertEquals("Dati non validi", errore.messaggio());
+    }
+
+    @Test
+    void restituisceConflittoHttpQuandoIlContatoreRichiesteEEsaurito() throws Exception {
+        when(richiestaService.creaRichiesta(any(DatiRichiestaDTO.class), any(Authentication.class)))
+            .thenThrow(new LimiteRichiesteRaggiuntoException());
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+
+        mockMvc.perform(post("/api/richieste")
+                .principal(authentication)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "tipologiaCommissione": "Ritiro spesa",
+                      "descrizione": "Ritiro di una spesa già preparata",
+                      "luogoRitiro": "Via Roma 20, Salerno",
+                      "luogoConsegna": "Via Verdi 15, Salerno",
+                      "dataRitiro": "23/05/2027",
+                      "dataConsegna": "23/05/2027",
+                      "fasciaOrariaRitiro": "10:00 - 11:00",
+                      "fasciaOrariaConsegna": "11:00 - 12:00"
+                    }
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.messaggio")
+                .value("Limite massimo di richieste consentito raggiunto"));
     }
 
     @Test
