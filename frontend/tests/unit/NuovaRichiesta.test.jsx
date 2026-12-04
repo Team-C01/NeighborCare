@@ -6,6 +6,7 @@ import NuovaRichiesta from '../../src/sottosistemi/gestione_richieste/pages/Nuov
 
 const richiestaApi = vi.hoisted(() => ({
   creaRichiesta: vi.fn(),
+  elaboraRichiestaConIA: vi.fn(),
   ottieniRichiesteMie: vi.fn(),
 }));
 
@@ -24,6 +25,8 @@ let root;
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  richiestaApi.creaRichiesta.mockReset();
+  richiestaApi.elaboraRichiestaConIA.mockReset();
   richiestaApi.ottieniRichiesteMie.mockResolvedValue([]);
   container = document.createElement('div');
   document.body.append(container);
@@ -38,6 +41,9 @@ afterEach(async () => {
   container?.remove();
   container = undefined;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  delete navigator.mediaDevices;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -97,6 +103,78 @@ async function inviaModulo() {
       new Event('submit', { bubbles: true, cancelable: true }),
     );
   });
+}
+
+async function cliccaPulsante(testo) {
+  await act(async () => {
+    const pulsante = [...container.querySelectorAll('button')]
+      .find((elemento) => elemento.textContent.trim() === testo);
+    expect(pulsante).not.toBeUndefined();
+    pulsante.click();
+  });
+}
+
+function configuraMicrofono(payloadAudio = 'audio') {
+  const traccia = { stop: vi.fn() };
+  const flusso = { getTracks: () => [traccia] };
+  const getUserMedia = vi.fn().mockResolvedValue(flusso);
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia },
+  });
+
+  class RegistratoreFinto {
+    static isTypeSupported = vi.fn(() => true);
+
+    mimeType = 'audio/webm';
+    ondataavailable;
+    onstop;
+
+    start() {}
+
+    stop() {
+      this.ondataavailable?.({
+        data: new Blob([payloadAudio], { type: this.mimeType }),
+      });
+      this.onstop?.();
+    }
+  }
+
+  vi.stubGlobal('MediaRecorder', RegistratoreFinto);
+  let tempo = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => {
+    return tempo;
+  });
+  return {
+    getUserMedia,
+    avanzaTempo() {
+      tempo += 18000;
+    },
+  };
+}
+
+async function generaRiepilogo(dati, payloadAudio = 'audio') {
+  const microfono = configuraMicrofono(payloadAudio);
+  richiestaApi.elaboraRichiestaConIA.mockResolvedValue(dati);
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo();
+  await cliccaPulsante('Ferma e continua');
+}
+
+function datiRichiestaIA(overrides = {}) {
+  return {
+    tipologiaCommissione: 'Ritiro spesa',
+    descrizione: 'Ritiro di una spesa già preparata',
+    luogoRitiro: 'Via Roma 20, Salerno',
+    luogoConsegna: 'Via Verdi 15, Salerno',
+    dataRitiro: '23/05/2099',
+    dataConsegna: '23/05/2099',
+    fasciaOrariaRitiro: '10:00 - 11:00',
+    fasciaOrariaConsegna: '11:00 - 12:00',
+    ...overrides,
+  };
 }
 
 it('espone gli otto campi e il catalogo definito per TC_B_02.15', async () => {
@@ -177,4 +255,115 @@ it('TC_B_02 mostra un feedback accessibile in caso di errore di rete', async () 
     'Errore di rete durante l’invio.',
   );
   expect(container.querySelector('[role="status"]')).toBeNull();
+});
+
+it('TC_B_14.1 propone il fallback manuale se il permesso microfono è negato', async () => {
+  const getUserMedia = vi.fn().mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'));
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia },
+  });
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Impossibile accedere al microfono.',
+  );
+  expect(richiestaApi.elaboraRichiestaConIA).not.toHaveBeenCalled();
+  await cliccaPulsante('Compila manualmente');
+  expect(container.querySelector('form')).not.toBeNull();
+});
+
+it('TC_B_14.2 non invia registrazioni vuote al servizio IA', async () => {
+  const microfono = configuraMicrofono('');
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo();
+  await cliccaPulsante('Ferma e continua');
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'La registrazione è vuota.',
+  );
+  expect(richiestaApi.elaboraRichiestaConIA).not.toHaveBeenCalled();
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('TC_B_14.4 offre il modulo manuale quando il servizio IA non è disponibile', async () => {
+  const microfono = configuraMicrofono();
+  richiestaApi.elaboraRichiestaConIA.mockRejectedValue(new TypeError('service unavailable'));
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo();
+  await cliccaPulsante('Ferma e continua');
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'compila il modulo manualmente',
+  );
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+  await cliccaPulsante('Compila manualmente');
+  expect(container.querySelector('form')).not.toBeNull();
+});
+
+it('TC_B_14.5 non mostra il riepilogo né salva quando la trascrizione fallisce', async () => {
+  const microfono = configuraMicrofono();
+  richiestaApi.elaboraRichiestaConIA.mockRejectedValue(new Error('transcription failed'));
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo();
+  await cliccaPulsante('Ferma e continua');
+
+  expect(container.textContent).not.toContain('Riepilogo della richiesta vocale');
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('TC_B_14.7 non conferma un riepilogo IA modificato con dati non validi', async () => {
+  await generaRiepilogo(datiRichiestaIA());
+  await act(async () => cambiaValore('descrizione', 'Spesa'));
+  await inviaModulo();
+
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('TC_B_14.8 salva una sola volta il riepilogo IA modificato e valido', async () => {
+  const risultato = {
+    codiceRichiesta: 'REQ-23052027-0099',
+    stato: 'IN_ATTESA',
+    messaggio: 'Richiesta REQ-23052027-0099 creata con successo',
+  };
+  richiestaApi.creaRichiesta.mockResolvedValue(risultato);
+  await generaRiepilogo(datiRichiestaIA());
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+  await act(async () => cambiaValore('fasciaOrariaConsegna', '18:00 - 19:00'));
+  await inviaModulo();
+
+  expect(richiestaApi.creaRichiesta).toHaveBeenCalledOnce();
+  expect(richiestaApi.creaRichiesta).toHaveBeenCalledWith({
+    ...datiRichiestaIA(),
+    dataRitiro: '23/05/2099',
+    dataConsegna: '23/05/2099',
+    fasciaOrariaConsegna: '18:00 - 19:00',
+  });
+});
+
+it('TC_B_14.9 mostra il riepilogo IA e persiste solo dopo conferma esplicita', async () => {
+  const risultato = {
+    codiceRichiesta: 'REQ-23052027-0099',
+    stato: 'IN_ATTESA',
+    messaggio: 'Richiesta REQ-23052027-0099 creata con successo',
+  };
+  richiestaApi.creaRichiesta.mockResolvedValue(risultato);
+  await generaRiepilogo(datiRichiestaIA());
+
+  expect(container.textContent).toContain('Riepilogo della richiesta vocale');
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+  await inviaModulo();
+
+  expect(richiestaApi.creaRichiesta).toHaveBeenCalledOnce();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe(risultato.messaggio);
 });

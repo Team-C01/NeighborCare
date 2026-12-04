@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,13 +27,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
-import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.ErroreRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioCompletoDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioParzialeDTO;
@@ -38,6 +41,7 @@ import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.Richiest
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaController;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RisultatoCreazioneRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 
@@ -226,6 +230,92 @@ class RichiestaControllerTest {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.messaggio")
                 .value("Limite massimo di richieste consentito raggiunto"));
+    }
+
+    @Test
+    void TC_B_14_3_accettaAudioDellaDurataMassimaSenzaCreareRichieste() throws Exception {
+        DatiRichiestaDTO anteprima = new DatiRichiestaDTO(
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            "23/05/2027",
+            "23/05/2027",
+            "10:00 - 11:00",
+            "11:00 - 12:00"
+        );
+        when(richiestaService.anteprimaRichiestaConIA(any(byte[].class), same(authentication)))
+            .thenReturn(anteprima);
+        MockMultipartFile audio = new MockMultipartFile(
+            "audio",
+            "richiesta.webm",
+            "audio/webm",
+            new byte[] {1, 2, 3}
+        );
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(audio)
+                .param("durataSecondi", "120")
+                .principal(authentication))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tipologiaCommissione").value("Ritiro spesa"))
+            .andExpect(jsonPath("$.luogoConsegna").value("Via Verdi 15, Salerno"));
+
+        verify(richiestaService).anteprimaRichiestaConIA(any(byte[].class), same(authentication));
+        verify(richiestaService, never()).creaRichiesta(any(DatiRichiestaDTO.class), same(authentication));
+    }
+
+    @Test
+    void TC_B_14_3_rifiutaAudioOltreLaDurataMassimaSenzaElaborarlo() throws Exception {
+        MockMultipartFile audio = new MockMultipartFile(
+            "audio",
+            "richiesta.webm",
+            "audio/webm",
+            new byte[] {1, 2, 3}
+        );
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+
+        for (String durata : List.of("0", "121", "135")) {
+            mockMvc.perform(multipart("/api/richieste/ia")
+                    .file(audio)
+                    .param("durataSecondi", durata)
+                    .principal(authentication))
+                .andExpect(status().isBadRequest());
+        }
+
+        verify(richiestaService, never()).anteprimaRichiestaConIA(any(byte[].class), any());
+        verify(richiestaService, never()).creaRichiesta(any(DatiRichiestaDTO.class), any());
+    }
+
+    @Test
+    void rifiutaFileAudioVuotoEFormatoNonAudioPrimaDiInvocareIlServizio() throws Exception {
+        MockMultipartFile audioVuoto = new MockMultipartFile(
+            "audio",
+            "vuoto.webm",
+            "audio/webm",
+            new byte[0]
+        );
+        MockMultipartFile formatoNonValido = new MockMultipartFile(
+            "audio",
+            "richiesta.txt",
+            "text/plain",
+            new byte[] {1, 2, 3}
+        );
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(audioVuoto)
+                .param("durataSecondi", "18")
+                .principal(authentication))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(formatoNonValido)
+                .param("durataSecondi", "18")
+                .principal(authentication))
+            .andExpect(status().isBadRequest());
+
+        verify(richiestaService, never()).anteprimaRichiestaConIA(any(byte[].class), any());
     }
 
     @Test

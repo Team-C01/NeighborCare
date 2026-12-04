@@ -40,7 +40,8 @@ import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
-import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
@@ -63,6 +64,9 @@ class RichiestaServiceTest {
     @Mock
     private NotificaService notificaService;
 
+    @Mock
+    private IAService iaService;
+
     private RichiestaService richiestaService;
     private Authentication authentication;
 
@@ -72,7 +76,8 @@ class RichiestaServiceTest {
             richiestaDAO,
             beneficiarioDAO,
             neighborDAO,
-            notificaService
+            notificaService,
+            iaService
         );
         authentication = autenticazionePerRuolo("BENEFICIARIO");
         Beneficiario beneficiario = new Beneficiario();
@@ -150,6 +155,87 @@ class RichiestaServiceTest {
         assertEquals(richiesta.getCodiceRichiesta(), creata.getCodiceRichiesta());
         verify(beneficiarioDAO).trovaPerIdUtente(ID_UTENTE);
         verify(richiestaDAO).prossimoIdRichiesta();
+    }
+
+    @Test
+    void TC_B_14_9_anteprimaConIAValidaNonPersistePrimaDellaConferma() {
+        byte[] audio = {1, 2, 3};
+        DatiRichiestaDTO dati = datiValidi(
+            LocalDate.now().plusDays(30).format(DATA),
+            LocalDate.now().plusDays(30).format(DATA)
+        );
+        when(iaService.inviaAudio(audio)).thenReturn(dati);
+
+        assertEquals(dati, richiestaService.anteprimaRichiestaConIA(audio, authentication));
+
+        verify(iaService).inviaAudio(audio);
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
+        verify(richiestaDAO, never()).prossimoIdRichiesta();
+        verify(notificaService, never()).creaNotifica(any());
+    }
+
+    @Test
+    void TC_B_14_6_rifiutaCampiEstrattiMancantiSenzaPersistenza() {
+        byte[] audio = {1, 2, 3};
+        DatiRichiestaDTO datiIncompleti = new DatiRichiestaDTO(
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            null,
+            LocalDate.now().plusDays(30).format(DATA),
+            LocalDate.now().plusDays(30).format(DATA),
+            "10:00 - 11:00",
+            "11:00 - 12:00"
+        );
+        when(iaService.inviaAudio(audio)).thenReturn(datiIncompleti);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> richiestaService.anteprimaRichiestaConIA(audio, authentication)
+        );
+
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
+        verify(richiestaDAO, never()).prossimoIdRichiesta();
+        verify(notificaService, never()).creaNotifica(any());
+    }
+
+    @Test
+    void rifiutaElaborazioneIAPerRuoliDiversiDalBeneficiario() {
+        Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+
+        assertThrows(
+            SecurityException.class,
+            () -> richiestaService.anteprimaRichiestaConIA(new byte[] {1}, neighborAuthentication)
+        );
+
+        verifyNoInteractions(iaService);
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
+        verify(notificaService, never()).creaNotifica(any());
+    }
+
+    @Test
+    void TC_B_14_8_salvaLaFasciaOrariaModificataSoloAllaConferma() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        String data = dataRitiro.format(DATA);
+        DatiRichiestaDTO dati = new DatiRichiestaDTO(
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            data,
+            data,
+            "17:00 - 18:00",
+            "18:00 - 19:00"
+        );
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(99);
+        when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
+
+        richiestaService.creaRichiesta(dati, authentication);
+
+        ArgumentCaptor<Richiesta> richiestaSalvata = ArgumentCaptor.forClass(Richiesta.class);
+        verify(richiestaDAO).crea(richiestaSalvata.capture());
+        assertEquals(dataRitiro.atTime(18, 0), richiestaSalvata.getValue().getInizioFasciaConsegna());
+        assertEquals(dataRitiro.atTime(19, 0), richiestaSalvata.getValue().getFineFasciaConsegna());
     }
 
     @Test
