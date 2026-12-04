@@ -90,6 +90,27 @@ public class NeighborDAOImpl implements NeighborDAO {
     }
 
     @Override
+    public List<Neighbor> trovaVerificatiPerComunita(Integer idComunita) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.id_comunita = ? AND n.stato_neighbor = ? ORDER BY u.cognome, u.nome, n.codice_neighbor",
+            (rs, rowNum) -> mappaNeighbor(rs),
+            idComunita,
+            StatoNeighbor.VERIFICATO.name()
+        );
+    }
+
+    @Override
+    public Optional<Neighbor> trovaVerificatoPerCodiceEComunita(String codiceNeighbor, Integer idComunita) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.codice_neighbor = ? AND n.id_comunita = ? AND n.stato_neighbor = ?",
+            rs -> rs.next() ? Optional.of(mappaNeighbor(rs)) : Optional.empty(),
+            codiceNeighbor,
+            idComunita,
+            StatoNeighbor.VERIFICATO.name()
+        );
+    }
+
+    @Override
     public boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato) {
         StatoNeighbor statoPrecedente = switch (stato) {
             case IN_ATTESA_DI_VERIFICA -> StatoNeighbor.RIFIUTATO;

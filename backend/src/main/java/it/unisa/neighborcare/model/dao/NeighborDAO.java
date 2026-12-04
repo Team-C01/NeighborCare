@@ -13,6 +13,8 @@ public interface NeighborDAO {
     Optional<Neighbor> trovaPerIdUtenteConLock(Integer idUtente);
     List<Neighbor> trovaInAttesaPerComunita(Integer idComunita);
     Optional<Neighbor> trovaInAttesaPerCodiceEComunita(String codiceNeighbor, Integer idComunita);
+    List<Neighbor> trovaVerificatiPerComunita(Integer idComunita);
+    Optional<Neighbor> trovaVerificatoPerCodiceEComunita(String codiceNeighbor, Integer idComunita);
     boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato);
     boolean aggiornaStatoInAttesa(String codiceNeighbor, Integer idComunita, StatoNeighbor stato);
     boolean disattiva(String codiceNeighbor, String motivoDisattivazione);

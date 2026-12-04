@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.sottosistemi.gestione_comunita.service.ComunitaService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.controller.IdentitaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.MotivoDisattivazione;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.NeighborService;
 
 @Service
@@ -74,5 +75,22 @@ public class ApplicationFacade {
 
     public void rifiutaNeighbor(String codiceNeighbor, Integer idComunita) {
         neighborService.rifiutaNeighbor(codiceNeighbor, idComunita);
+    }
+
+    public List<Neighbor> ottieniNeighborsVerificati(Integer idComunita) {
+        return neighborService.ottieniNeighborsVerificati(idComunita);
+    }
+
+    public Neighbor ottieniProfiloNeighborVerificato(String codiceNeighbor, Integer idComunita) {
+        return neighborService.ottieniProfiloVerificato(codiceNeighbor, idComunita);
+    }
+
+    public void disattivaNeighbor(
+        String codiceNeighbor,
+        Integer idComunita,
+        MotivoDisattivazione motivo,
+        String note
+    ) {
+        neighborService.disattivaNeighbor(codiceNeighbor, idComunita, motivo, note);
     }
 }

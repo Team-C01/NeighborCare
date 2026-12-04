@@ -6,6 +6,16 @@ export function ottieniNeighborsInAttesa() {
   return inviaRichiestaApi(`${PERCORSO}/in-attesa`);
 }
 
+export function ottieniNeighborsVerificati() {
+  return inviaRichiestaApi(`${PERCORSO}/verificati`);
+}
+
+export function ottieniProfiloNeighborVerificato(codiceNeighbor) {
+  return inviaRichiestaApi(
+    `${PERCORSO}/verificati/${encodeURIComponent(codiceNeighbor)}`,
+  );
+}
+
 export function ottieniProfiloNeighbor(codiceNeighbor) {
   return inviaRichiestaApi(`${PERCORSO}/${encodeURIComponent(codiceNeighbor)}`);
 }
@@ -21,5 +31,15 @@ export function rifiutaNeighbor(codiceNeighbor) {
   return inviaRichiestaApi(
     `${PERCORSO}/${encodeURIComponent(codiceNeighbor)}/rifiuta`,
     { method: 'POST' },
+  );
+}
+
+export function disattivaNeighbor(codiceNeighbor, { motivoDisattivazione, note }) {
+  return inviaRichiestaApi(
+    `${PERCORSO}/${encodeURIComponent(codiceNeighbor)}/disattivazione`,
+    {
+      method: 'POST',
+      body: { motivoDisattivazione, note: note || null },
+    },
   );
 }

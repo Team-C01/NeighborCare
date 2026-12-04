@@ -46,6 +46,8 @@ import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.model.entity.TipoNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.MotivoDisattivazione;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.NeighborService;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
@@ -113,6 +115,9 @@ class NeighborCareDatabaseIntegrationTest {
 
     @Autowired
     private RichiestaService richiestaService;
+
+    @Autowired
+    private NeighborService neighborService;
 
     @MockitoSpyBean
     private NotificaService notificaService;
@@ -244,6 +249,23 @@ class NeighborCareDatabaseIntegrationTest {
         assertEquals(idNeighbor, neighborPersistito.getIdUtente());
         assertEquals(idComunita, neighborPersistito.getIdComunita());
         assertEquals(StatoNeighbor.VERIFICATO, neighborPersistito.getStatoNeighbor());
+        assertEquals(
+                List.of(neighbor.getCodiceNeighbor()),
+                neighborDAO.trovaVerificatiPerComunita(idComunita).stream()
+                        .map(Neighbor::getCodiceNeighbor)
+                        .toList()
+        );
+        assertEquals(
+                neighbor.getCodiceNeighbor(),
+                neighborDAO.trovaVerificatoPerCodiceEComunita(
+                        neighbor.getCodiceNeighbor(),
+                        idComunita
+                ).orElseThrow().getCodiceNeighbor()
+        );
+        assertTrue(neighborDAO.trovaVerificatoPerCodiceEComunita(
+                "NEIGHBOR-ASSENTE",
+                idComunita
+        ).isEmpty());
 
         Beneficiario beneficiarioPersistito =
                 beneficiarioDAO.trovaPerIdUtente(idBeneficiario).orElseThrow();
@@ -268,6 +290,11 @@ class NeighborCareDatabaseIntegrationTest {
                 StatoNeighbor.DISATTIVATO,
                 neighborDAO.trovaPerIdUtente(idNeighbor).orElseThrow().getStatoNeighbor()
         );
+        assertTrue(neighborDAO.trovaVerificatiPerComunita(idComunita).isEmpty());
+        assertTrue(neighborDAO.trovaVerificatoPerCodiceEComunita(
+                neighbor.getCodiceNeighbor(),
+                idComunita
+        ).isEmpty());
 
         assertTrue(utenteRegistratoDAO.trovaPerEmail("missing-integration@example.test").isEmpty());
         assertTrue(neighborDAO.trovaPerIdUtente(-1).isEmpty());
@@ -293,6 +320,7 @@ class NeighborCareDatabaseIntegrationTest {
         int idRichiesta = richiestaDAO.crea(richiesta);
 
         assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idNeighbor));
+        assertTrue(richiestaDAO.haRichiesteInCarico(idNeighbor));
         assertFalse(richiestaDAO.assegnaNeighbor(idRichiesta, idNeighbor));
 
         Richiesta persistita = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
@@ -415,8 +443,10 @@ class NeighborCareDatabaseIntegrationTest {
         int idRichiesta = richiestaDAO.crea(richiesta);
         assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idVerificato));
         assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.RITIRATA));
+        assertTrue(richiestaDAO.haRichiesteInCarico(idVerificato));
         assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.CONSEGNATA));
         assertTrue(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.COMPLETATA));
+        assertFalse(richiestaDAO.haRichiesteInCarico(idVerificato));
 
         assertFalse(richiestaDAO.aggiornaStato(idRichiesta, StatoRichiesta.IN_ATTESA));
         Richiesta richiestaInvariata = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
@@ -585,6 +615,77 @@ class NeighborCareDatabaseIntegrationTest {
     }
 
     @Test
+    void serializzaAccettazioneEDisattivazioneConcorrentiSulMedesimoNeighbor() throws Exception {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("service-concurrency-integration"));
+
+        Neighbor neighbor = nuovoNeighbor(idComunita);
+        neighbor.setEmail(EMAIL_NEIGHBOR_CONCURRENCY_FIRST);
+        neighbor.setCodiceNeighbor("NEIGHBOR-SERVICE-CONCURRENCY-FIRST");
+        int idNeighbor = neighborDAO.inserisci(neighbor);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        beneficiario.setEmail(EMAIL_BENEFICIARY_CONCURRENCY);
+        beneficiario.setCodiceBeneficiario("BENEFICIARY-SERVICE-CONCURRENCY");
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Richiesta richiesta = nuovaRichiesta(idComunita, idBeneficiario);
+        richiesta.setCodiceRichiesta("REQUEST-SERVICE-CONCURRENCY-INTEGRATION");
+        int idRichiesta = richiestaDAO.crea(richiesta);
+
+        CountDownLatch operazioniPronte = new CountDownLatch(2);
+        CountDownLatch avvio = new CountDownLatch(1);
+        AtomicInteger pidAccettazione = new AtomicInteger();
+        AtomicInteger pidDisattivazione = new AtomicInteger();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<EsitoAccettazione> esitoAccettazione = executor.submit(() ->
+                    accettaInTransazioneIndipendente(
+                            idRichiesta,
+                            idComunita,
+                            idNeighbor,
+                            EMAIL_NEIGHBOR_CONCURRENCY_FIRST,
+                            operazioniPronte,
+                            avvio,
+                            pidAccettazione
+                    ));
+            Future<EsitoDisattivazione> esitoDisattivazione = executor.submit(() ->
+                    disattivaInTransazioneIndipendente(
+                            neighbor.getCodiceNeighbor(),
+                            idComunita,
+                            operazioniPronte,
+                            avvio,
+                            pidDisattivazione
+                    ));
+
+            assertTrue(operazioniPronte.await(10, TimeUnit.SECONDS));
+            avvio.countDown();
+
+            EsitoAccettazione accettazione = esitoAccettazione.get(20, TimeUnit.SECONDS);
+            EsitoDisattivazione disattivazione = esitoDisattivazione.get(20, TimeUnit.SECONDS);
+            assertNotEquals(pidAccettazione.get(), pidDisattivazione.get());
+            assertNotEquals(accettazione.riuscita(), disattivazione.riuscita());
+
+            Neighbor neighborPersistito = neighborDAO.trovaPerIdUtente(idNeighbor).orElseThrow();
+            Richiesta richiestaPersistita = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
+            if (disattivazione.riuscita()) {
+                assertEquals(StatoNeighbor.DISATTIVATO, neighborPersistito.getStatoNeighbor());
+                assertEquals(StatoRichiesta.IN_ATTESA, richiestaPersistita.getStato());
+                assertNull(richiestaPersistita.getIdNeighbor());
+                assertTrue(notificaDAO.trovaPerDestinatario(idNeighbor).stream()
+                        .anyMatch(notifica -> notifica.getTipoNotifica()
+                                == TipoNotifica.DISATTIVAZIONE_CONFERMATA));
+            } else {
+                assertEquals(StatoNeighbor.VERIFICATO, neighborPersistito.getStatoNeighbor());
+                assertEquals(StatoRichiesta.ACCETTATA, richiestaPersistita.getStato());
+                assertEquals(idNeighbor, richiestaPersistita.getIdNeighbor());
+            }
+        } finally {
+            avvio.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void annullaAssegnazioneEInserimentoNotificaDopoErrorePostInserimento() {
         int idComunita = comunitaDAO.inserisci(nuovaComunita("service-rollback-integration"));
 
@@ -657,6 +758,33 @@ class NeighborCareDatabaseIntegrationTest {
         }
     }
 
+    private EsitoDisattivazione disattivaInTransazioneIndipendente(
+            String codiceNeighbor,
+            int idComunita,
+            CountDownLatch operazioniPronte,
+            CountDownLatch avvio,
+            AtomicInteger backendPid
+    ) {
+        TransactionTemplate transazione = new TransactionTemplate(transactionManager);
+        transazione.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            return transazione.execute(status -> {
+                backendPid.set(jdbcTemplate.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                operazioniPronte.countDown();
+                attendiAvvio(avvio);
+                neighborService.disattivaNeighbor(
+                        codiceNeighbor,
+                        idComunita,
+                        MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                        null
+                );
+                return new EsitoDisattivazione(null);
+            });
+        } catch (ResponseStatusException exception) {
+            return new EsitoDisattivazione(exception.getStatusCode().value());
+        }
+    }
+
     private static void attendiAvvio(CountDownLatch avvio) {
         try {
             if (!avvio.await(10, TimeUnit.SECONDS)) {
@@ -691,6 +819,12 @@ class NeighborCareDatabaseIntegrationTest {
     }
 
     private record EsitoAccettazione(int idNeighbor, Integer statusHttp) {
+        private boolean riuscita() {
+            return statusHttp == null;
+        }
+    }
+
+    private record EsitoDisattivazione(Integer statusHttp) {
         private boolean riuscita() {
             return statusHttp == null;
         }

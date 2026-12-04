@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -16,16 +20,24 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.controller.DisattivazioneNeighborRequestDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.controller.NeighborController;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.controller.NeighborInAttesaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.controller.NeighborVerificatoDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.controller.ProfiloNeighborDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.controller.ProfiloNeighborVerificatoDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.MotivoDisattivazione;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.ApplicationFacade;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
 
@@ -53,6 +65,39 @@ class NeighborControllerTest {
             result
         );
         verify(applicationFacade).ottieniNeighborsInAttesa(ID_COMUNITA);
+    }
+
+    @Test
+    void ottieneNeighborVerificatiComeDtoMinimaliDellaComunitaAutenticata() {
+        when(applicationFacade.ottieniNeighborsVerificati(ID_COMUNITA))
+            .thenReturn(List.of(neighbor()));
+
+        List<NeighborVerificatoDTO> result =
+            neighborController.ottieniNeighborsVerificati(coordinatoreAutenticato());
+
+        assertEquals(
+            List.of(new NeighborVerificatoDTO(CODICE_NEIGHBOR, "Ada", "Rossi")),
+            result
+        );
+        verify(applicationFacade).ottieniNeighborsVerificati(ID_COMUNITA);
+    }
+
+    @Test
+    void ottieneProfiloVerificatoComeDtoEssenziale() {
+        when(applicationFacade.ottieniProfiloNeighborVerificato(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(neighbor());
+
+        ProfiloNeighborVerificatoDTO result =
+            neighborController.ottieniProfiloVerificato(
+                CODICE_NEIGHBOR,
+                coordinatoreAutenticato()
+            );
+
+        assertEquals(
+            new ProfiloNeighborVerificatoDTO(CODICE_NEIGHBOR, "Ada", "Rossi"),
+            result
+        );
+        verify(applicationFacade).ottieniProfiloNeighborVerificato(CODICE_NEIGHBOR, ID_COMUNITA);
     }
 
     @Test
@@ -100,11 +145,182 @@ class NeighborControllerTest {
     }
 
     @Test
-    void nonAccettaUnCoordinatoreNonAutenticatoOPrivoDiComunita() {
-        assertThrows(
-            ResponseStatusException.class,
-            () -> neighborController.ottieniNeighborsInAttesa(null)
+    void tcC09DisattivaNeighborPerLaComunitaAutenticata() {
+        DisattivazioneNeighborRequestDTO richiesta = new DisattivazioneNeighborRequestDTO(
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+            "Note sintetiche"
         );
+
+        var response = neighborController.disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            richiesta,
+            coordinatoreAutenticato()
+        );
+
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        verify(applicationFacade).disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+            "Note sintetiche"
+        );
+    }
+
+    @Test
+    void inoltraUnaRichiestaNullComeMotivoEAnnotazioniAssenti() {
+        neighborController.disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            null,
+            coordinatoreAutenticato()
+        );
+
+        verify(applicationFacade).disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            null,
+            null
+        );
+    }
+
+    @Test
+    void conservaGliErroriHttpDelServizioDiDisattivazione() {
+        for (HttpStatus status : List.of(
+            HttpStatus.BAD_REQUEST,
+            HttpStatus.NOT_FOUND,
+            HttpStatus.CONFLICT
+        )) {
+            org.mockito.Mockito.doThrow(new ResponseStatusException(status))
+                .when(applicationFacade)
+                .disattivaNeighbor(
+                    CODICE_NEIGHBOR,
+                    ID_COMUNITA,
+                    MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                    null
+                );
+
+            ResponseStatusException errore = assertThrows(
+                ResponseStatusException.class,
+                () -> neighborController.disattivaNeighbor(
+                    CODICE_NEIGHBOR,
+                    new DisattivazioneNeighborRequestDTO(
+                        MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                        null
+                    ),
+                    coordinatoreAutenticato()
+                )
+            );
+
+            assertEquals(status, errore.getStatusCode());
+            org.mockito.Mockito.reset(applicationFacade);
+        }
+    }
+
+    @Test
+    void endpointDiElencoProfiloEDisattivazioneEspongonoGliStatusHttpAttesi() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(neighborController).build();
+        Authentication coordinatore = coordinatoreAutenticato();
+        when(applicationFacade.ottieniNeighborsVerificati(ID_COMUNITA))
+            .thenReturn(List.of(neighbor()));
+        when(applicationFacade.ottieniProfiloNeighborVerificato(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(neighbor());
+
+        mockMvc.perform(get("/api/coordinatore/neighbors/verificati").principal(coordinatore))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].codiceNeighbor").value(CODICE_NEIGHBOR));
+        mockMvc.perform(
+            get("/api/coordinatore/neighbors/verificati/{codiceNeighbor}", CODICE_NEIGHBOR)
+                .principal(coordinatore)
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nome").value("Ada"));
+        mockMvc.perform(
+            post("/api/coordinatore/neighbors/{codiceNeighbor}/disattivazione", CODICE_NEIGHBOR)
+                .principal(coordinatore)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"motivoDisattivazione":"DIMISSIONI_VOLONTARIE","note":null}
+                    """)
+        ).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void endpointRifiutaRichiesteSenzaAutenticazioneEOltreIlRuolo() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(neighborController).build();
+
+        mockMvc.perform(get("/api/coordinatore/neighbors/verificati"))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(
+            get("/api/coordinatore/neighbors/verificati")
+                .principal(autenticazione(
+                    new UtenteAutenticato(
+                        12, "Ada", "Rossi", "ada@example.test", "hash-sintetico",
+                        "BENEFICIARIO", ID_COMUNITA, true
+                    ),
+                    "ROLE_COORDINATORE"
+                ))
+        ).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void endpointRifiutaUnaCausaleNonPrevistaDallEnum() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(neighborController).build();
+
+        mockMvc.perform(
+            post("/api/coordinatore/neighbors/{codiceNeighbor}/disattivazione", CODICE_NEIGHBOR)
+                .principal(coordinatoreAutenticato())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"motivoDisattivazione":"CAUSALE_NON_PREVISTA","note":null}
+                    """)
+        ).andExpect(status().isBadRequest());
+
+        verify(applicationFacade, never()).disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+            null
+        );
+    }
+
+    @Test
+    void endpointPropagaLeRisposteHttpDiValidazioneEConflitto() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(neighborController).build();
+        Authentication coordinatore = coordinatoreAutenticato();
+
+        for (HttpStatus risposta : List.of(
+            HttpStatus.BAD_REQUEST,
+            HttpStatus.NOT_FOUND,
+            HttpStatus.CONFLICT
+        )) {
+            org.mockito.Mockito.doThrow(new ResponseStatusException(risposta))
+                .when(applicationFacade)
+                .disattivaNeighbor(
+                    CODICE_NEIGHBOR,
+                    ID_COMUNITA,
+                    MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                    null
+                );
+
+            mockMvc.perform(
+                post("/api/coordinatore/neighbors/{codiceNeighbor}/disattivazione", CODICE_NEIGHBOR)
+                    .principal(coordinatore)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"motivoDisattivazione":"DIMISSIONI_VOLONTARIE","note":null}
+                        """)
+            ).andExpect(status().is(risposta.value()));
+
+            org.mockito.Mockito.reset(applicationFacade);
+        }
+    }
+
+    @Test
+    void nonAccettaUnCoordinatoreNonAutenticatoOPrivoDiComunita() {
+        ResponseStatusException erroreNonAutenticato = assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.ottieniNeighborsVerificati(null)
+        );
+        assertEquals(HttpStatus.UNAUTHORIZED, erroreNonAutenticato.getStatusCode());
         Authentication nonAutenticato = UsernamePasswordAuthenticationToken.unauthenticated(
             coordinatore(ID_COMUNITA),
             null
@@ -113,7 +329,7 @@ class NeighborControllerTest {
             ResponseStatusException.class,
             () -> neighborController.ottieniNeighborsInAttesa(nonAutenticato)
         );
-        assertThrows(
+        ResponseStatusException nonCoordinatore = assertThrows(
             ResponseStatusException.class,
             () -> neighborController.ottieniNeighborsInAttesa(
                 autenticazione(new UtenteAutenticato(
@@ -122,6 +338,7 @@ class NeighborControllerTest {
                 ), "ROLE_COORDINATORE")
             )
         );
+        assertEquals(HttpStatus.FORBIDDEN, nonCoordinatore.getStatusCode());
         assertThrows(
             ResponseStatusException.class,
             () -> neighborController.ottieniNeighborsInAttesa(
@@ -166,6 +383,17 @@ class NeighborControllerTest {
             ResponseStatusException.class,
             () -> neighborController.rifiutaNeighbor(CODICE_NEIGHBOR, authentication)
         );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                new DisattivazioneNeighborRequestDTO(
+                    MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                    null
+                ),
+                authentication
+            )
+        );
 
         verify(applicationFacade, never()).ottieniNeighborsInAttesa(ID_COMUNITA);
         verify(applicationFacade, never()).ottieniProfiloNeighborInAttesa(
@@ -174,6 +402,12 @@ class NeighborControllerTest {
         );
         verify(applicationFacade, never()).attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
         verify(applicationFacade, never()).rifiutaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
+        verify(applicationFacade, never()).disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+            null
+        );
     }
 
     @Test
@@ -196,6 +430,17 @@ class NeighborControllerTest {
             ResponseStatusException.class,
             () -> neighborController.rifiutaNeighbor(CODICE_NEIGHBOR, authentication)
         );
+        assertThrows(
+            ResponseStatusException.class,
+            () -> neighborController.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                new DisattivazioneNeighborRequestDTO(
+                    MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                    null
+                ),
+                authentication
+            )
+        );
 
         verify(applicationFacade, never()).ottieniNeighborsInAttesa(ID_COMUNITA);
         verify(applicationFacade, never()).ottieniProfiloNeighborInAttesa(
@@ -204,6 +449,12 @@ class NeighborControllerTest {
         );
         verify(applicationFacade, never()).attivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
         verify(applicationFacade, never()).rifiutaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA);
+        verify(applicationFacade, never()).disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+            null
+        );
     }
 
     private static Neighbor neighbor() {

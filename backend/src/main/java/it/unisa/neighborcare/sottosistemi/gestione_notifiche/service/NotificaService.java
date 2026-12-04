@@ -51,12 +51,24 @@ public class NotificaService {
         if (esitoCreazione != EsitoInvioNotifica.CREATA) {
             return esitoCreazione;
         }
+        return inviaEmailDopoCommit(notifica);
+    }
+
+    public EsitoInvioNotifica inviaEmailDopoCommit(Notifica notifica) {
         if (notifica.getTipoNotifica() != TipoNotifica.DISATTIVAZIONE_CONFERMATA) {
             return EsitoInvioNotifica.NON_RICHIESTA;
         }
 
         try {
-            return emailNotificationSender.invia(notifica);
+            EsitoInvioNotifica esito = emailNotificationSender.invia(notifica);
+            if (esito == EsitoInvioNotifica.NON_CONFIGURATA || esito == EsitoInvioNotifica.FALLITA) {
+                LOGGER.warn(
+                    "Invio e-mail della notifica {} terminato con esito {}",
+                    notifica.getCodiceNotifica(),
+                    esito
+                );
+            }
+            return esito;
         } catch (RuntimeException exception) {
             LOGGER.warn("Invio e-mail della notifica {} non riuscito", notifica.getCodiceNotifica(), exception);
             return EsitoInvioNotifica.FALLITA;

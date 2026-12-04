@@ -4,6 +4,7 @@ import BachecaRichieste from '../sottosistemi/gestione_richieste/pages/BachecaRi
 import NuovaRichiesta from '../sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx';
 import { ottieniRichiesteMie } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
 import ElencoNeighborInAttesa from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx';
+import ElencoNeighborVerificati from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborVerificati.jsx';
 
 const RUOLI = {
   BENEFICIARIO: {
@@ -145,6 +146,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
             </section>
           )}
           {identita.ruolo === 'COORDINATORE' && <ElencoNeighborInAttesa />}
+          {identita.ruolo === 'COORDINATORE' && <ElencoNeighborVerificati />}
         </main>
       </div>
     </div>
