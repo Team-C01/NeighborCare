@@ -9,6 +9,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,6 +39,34 @@ public class NeighborController {
                 neighbor.getCognome()
             ))
             .toList();
+    }
+
+    @GetMapping("/verificati")
+    public List<NeighborVerificatoDTO> ottieniNeighborsVerificati(Authentication authentication) {
+        Integer idComunita = coordinatoreAutenticato(authentication).getIdComunita();
+        return applicationFacade.ottieniNeighborsVerificati(idComunita).stream()
+            .map(neighbor -> new NeighborVerificatoDTO(
+                neighbor.getCodiceNeighbor(),
+                neighbor.getNome(),
+                neighbor.getCognome()
+            ))
+            .toList();
+    }
+
+    @GetMapping("/verificati/{codiceNeighbor}")
+    public ProfiloNeighborVerificatoDTO ottieniProfiloVerificato(
+        @PathVariable String codiceNeighbor,
+        Authentication authentication
+    ) {
+        Neighbor neighbor = applicationFacade.ottieniProfiloNeighborVerificato(
+            codiceNeighbor,
+            coordinatoreAutenticato(authentication).getIdComunita()
+        );
+        return new ProfiloNeighborVerificatoDTO(
+            neighbor.getCodiceNeighbor(),
+            neighbor.getNome(),
+            neighbor.getCognome()
+        );
     }
 
     @GetMapping("/{codiceNeighbor}")
@@ -82,6 +111,22 @@ public class NeighborController {
         applicationFacade.rifiutaNeighbor(
             codiceNeighbor,
             coordinatoreAutenticato(authentication).getIdComunita()
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{codiceNeighbor}/disattivazione")
+    public ResponseEntity<Void> disattivaNeighbor(
+        @PathVariable String codiceNeighbor,
+        @RequestBody DisattivazioneNeighborRequestDTO richiesta,
+        Authentication authentication
+    ) {
+        UtenteAutenticato coordinatore = coordinatoreAutenticato(authentication);
+        applicationFacade.disattivaNeighbor(
+            codiceNeighbor,
+            coordinatore.getIdComunita(),
+            richiesta == null ? null : richiesta.motivoDisattivazione(),
+            richiesta == null ? null : richiesta.note()
         );
         return ResponseEntity.noContent().build();
     }

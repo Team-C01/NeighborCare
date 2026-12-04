@@ -19,4 +19,5 @@ public interface RichiestaDAO {
     }
     boolean assegnaNeighbor(Integer idRichiesta, Integer idNeighbor);
     boolean aggiornaStato(Integer idRichiesta, StatoRichiesta stato);
+    boolean haRichiesteInCarico(Integer idNeighbor);
 }

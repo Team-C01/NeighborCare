@@ -148,6 +148,18 @@ public class RichiestaDAOImpl implements RichiestaDAO {
     }
 
     @Override
+    public boolean haRichiesteInCarico(Integer idNeighbor) {
+        Boolean presente = jdbcTemplate.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM richiesta WHERE id_neighbor = ? AND stato IN (?, ?))",
+            Boolean.class,
+            idNeighbor,
+            StatoRichiesta.ACCETTATA.name(),
+            StatoRichiesta.RITIRATA.name()
+        );
+        return Boolean.TRUE.equals(presente);
+    }
+
+    @Override
     public boolean aggiornaStato(Integer idRichiesta, StatoRichiesta stato) {
         return switch (stato) {
             case IN_ATTESA -> aggiornaStatoDa(idRichiesta, stato, StatoRichiesta.ACCETTATA);
