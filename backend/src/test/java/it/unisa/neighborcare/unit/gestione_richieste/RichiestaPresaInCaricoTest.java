@@ -97,6 +97,7 @@ class RichiestaPresaInCaricoTest {
 
         beneficiario = new Beneficiario();
         beneficiario.setIdUtente(ID_BENEFICIARIO);
+        beneficiario.setIdComunita(richiesta.getIdComunita());
         beneficiario.setNome("Ada");
         beneficiario.setCognome("Rossi");
         lenient().when(beneficiarioDAO.trovaPerIdUtente(ID_BENEFICIARIO))
@@ -145,10 +146,12 @@ class RichiestaPresaInCaricoTest {
     void TC_NB_06_2_bloccaIlNeighborNonPiuVerificatoSenzaAssegnazioneONotifica() {
         neighbor.setStatoNeighbor(StatoNeighbor.IN_ATTESA_DI_VERIFICA);
 
-        assertThrows(
-            SecurityException.class,
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
             () -> richiestaService.accettaRichiesta(ID_RICHIESTA, autenticazioneNeighbor)
         );
+
+        assertEquals(403, exception.getStatusCode().value());
 
         verify(richiestaDAO, never()).assegnaNeighbor(any(), any());
         verify(notificaService, never()).creaNotifica(any(Notifica.class));
@@ -175,10 +178,12 @@ class RichiestaPresaInCaricoTest {
         richiesta.setStato(StatoRichiesta.ACCETTATA);
         richiesta.setIdNeighbor(ID_NEIGHBOR + 1);
 
-        assertThrows(
-            SecurityException.class,
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
             () -> richiestaService.ottieniDettagliCompleti(ID_RICHIESTA, autenticazioneNeighbor)
         );
+
+        assertEquals(403, exception.getStatusCode().value());
 
         verify(beneficiarioDAO, never()).trovaPerIdUtente(ID_BENEFICIARIO);
     }
