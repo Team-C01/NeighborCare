@@ -130,6 +130,49 @@ it('TC_NB_06.3: non apre la bacheca se la geolocalizzazione è negata', async ()
   expect(richiestaService.ottieniRichiesteDisponibili).not.toHaveBeenCalled();
 });
 
+it('non apre la bacheca se il browser non espone la geolocalizzazione', async () => {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: undefined,
+  });
+
+  const app = await renderBacheca();
+  await abilitaPosizione(app);
+
+  expect(app.querySelector('[role="alert"]')?.textContent.trim()).not.toBe('');
+  expect(richiestaService.ottieniRichiesteDisponibili).not.toHaveBeenCalled();
+});
+
+it('mostra un feedback accessibile se il caricamento della bacheca fallisce', async () => {
+  richiestaService.ottieniRichiesteDisponibili.mockRejectedValue(
+    new TypeError('Connessione non disponibile'),
+  );
+
+  const app = await renderBacheca();
+  await abilitaPosizione(app);
+
+  expect(app.querySelector('[role="alert"]')?.textContent.trim()).not.toBe('');
+  expect(richiestaService.ottieniDettagliParziali).not.toHaveBeenCalled();
+});
+
+it('TC_NB_06.5: non consente dettagli o accettazione senza una richiesta selezionata', async () => {
+  richiestaService.ottieniRichiesteDisponibili.mockResolvedValue([]);
+
+  const app = await renderBacheca();
+  await abilitaPosizione(app);
+
+  expect(richiestaService.ottieniRichiesteDisponibili).toHaveBeenCalledOnce();
+  expect(
+    [...app.querySelectorAll('button')].some((pulsante) =>
+      ['Visualizza dettagli', 'Accetta richiesta'].includes(
+        pulsante.textContent.trim(),
+      ),
+    ),
+  ).toBe(false);
+  expect(richiestaService.ottieniDettagliParziali).not.toHaveBeenCalled();
+  expect(richiestaService.accettaRichiesta).not.toHaveBeenCalled();
+});
+
 it('TC_NB_06.4: mostra dettagli parziali senza dati personali o civici', async () => {
   const app = await renderBacheca();
   await abilitaPosizione(app);
