@@ -7,6 +7,21 @@ import {
 import './bacheca-richieste.css';
 
 const CODICE_PERMESSO_NEGATO = 1;
+const CODICE_POSIZIONE_NON_DISPONIBILE = 2;
+const CODICE_TIMEOUT = 3;
+
+function messaggioErroreGeolocalizzazione(errore) {
+  if (errore?.code === CODICE_PERMESSO_NEGATO) {
+    return 'Autorizzazione alla geolocalizzazione negata. Consenti l’accesso alla posizione e riprova.';
+  }
+  if (errore?.code === CODICE_POSIZIONE_NON_DISPONIBILE) {
+    return 'La posizione non è disponibile. Verifica le impostazioni del dispositivo e riprova.';
+  }
+  if (errore?.code === CODICE_TIMEOUT) {
+    return 'La richiesta della posizione è scaduta. Riprova.';
+  }
+  return 'Si è verificato un errore durante il recupero della posizione. Riprova.';
+}
 
 function messaggioErrore(errore, azione) {
   if (errore?.status === 401) {
@@ -32,6 +47,7 @@ function orario(valore) {
 function BachecaRichieste() {
   const [posizioneDisponibile, setPosizioneDisponibile] = useState(false);
   const [verificaPosizioneInCorso, setVerificaPosizioneInCorso] = useState(false);
+  const [errorePosizione, setErrorePosizione] = useState('');
   const [richieste, setRichieste] = useState([]);
   const [caricamentoElenco, setCaricamentoElenco] = useState(false);
   const [erroreElenco, setErroreElenco] = useState('');
@@ -67,31 +83,45 @@ function BachecaRichieste() {
   }, [posizioneDisponibile, tentativoElenco]);
 
   function verificaGeolocalizzazione() {
-    if (!navigator.geolocation) {
-      setErroreElenco('La geolocalizzazione non è disponibile su questo dispositivo o browser.');
+    setPosizioneDisponibile(false);
+    setRichieste([]);
+    setIdSelezionato(null);
+    setDettagliParziali(null);
+    setDettagliCompleti(null);
+    setSchermata('bacheca');
+    setErroreElenco('');
+    setErrorePosizione('');
+
+    const geolocalizzazione = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
+    if (typeof geolocalizzazione?.getCurrentPosition !== 'function') {
+      setVerificaPosizioneInCorso(false);
+      setErrorePosizione('Questo browser non supporta la geolocalizzazione. Usa un browser compatibile e riprova.');
       return;
     }
     setVerificaPosizioneInCorso(true);
-    setErroreElenco('');
-    navigator.geolocation.getCurrentPosition(
-      () => {
-        setPosizioneDisponibile(true);
-        setVerificaPosizioneInCorso(false);
-      },
-      (errore) => {
-        setPosizioneDisponibile(false);
-        setVerificaPosizioneInCorso(false);
-        setErroreElenco(
-          errore.code === CODICE_PERMESSO_NEGATO
-            ? 'Abilita la geolocalizzazione per accedere alla bacheca.'
-            : 'Posizione non disponibile. Controlla le autorizzazioni e riprova.',
-        );
-      },
-      { maximumAge: 0, timeout: 10000 },
-    );
+    try {
+      geolocalizzazione.getCurrentPosition(
+        () => {
+          setPosizioneDisponibile(true);
+          setVerificaPosizioneInCorso(false);
+          setErrorePosizione('');
+        },
+        (errore) => {
+          setPosizioneDisponibile(false);
+          setVerificaPosizioneInCorso(false);
+          setErrorePosizione(messaggioErroreGeolocalizzazione(errore));
+        },
+        { maximumAge: 0, timeout: 10000 },
+      );
+    } catch {
+      setPosizioneDisponibile(false);
+      setVerificaPosizioneInCorso(false);
+      setErrorePosizione(messaggioErroreGeolocalizzazione());
+    }
   }
 
   async function apriDettagli(idRichiesta) {
+    if (!posizioneDisponibile) return;
     setIdSelezionato(idRichiesta);
     setSchermata('parziali');
     setDettagliParziali(null);
@@ -128,7 +158,7 @@ function BachecaRichieste() {
   }
 
   async function confermaAccettazione() {
-    if (idSelezionato === null || azioneInCorso) return;
+    if (!posizioneDisponibile || idSelezionato === null || azioneInCorso) return;
     setAzioneInCorso(true);
     setErroreDettagli('');
     setErroreAccettazione(false);
@@ -167,13 +197,20 @@ function BachecaRichieste() {
         <div className="bacheca-posizione">
           <p>Attiva la geolocalizzazione per accedere alle richieste della tua comunità.</p>
           <p>La posizione serve solo a verificare il permesso e non viene inviata al sistema.</p>
+          {errorePosizione && (
+            <p className="messaggio-errore" role="alert">{errorePosizione}</p>
+          )}
           <button
             className="pulsante-primario"
             type="button"
             disabled={verificaPosizioneInCorso}
             onClick={verificaGeolocalizzazione}
           >
-            {verificaPosizioneInCorso ? 'Verifica posizione…' : 'Attiva geolocalizzazione'}
+            {verificaPosizioneInCorso
+              ? 'Verifica posizione…'
+              : errorePosizione
+                ? 'Riprova geolocalizzazione'
+                : 'Attiva geolocalizzazione'}
           </button>
         </div>
       )}
