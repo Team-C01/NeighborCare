@@ -5,6 +5,7 @@ import NuovaRichiesta from '../sottosistemi/gestione_richieste/pages/NuovaRichie
 import { ottieniRichiesteMie } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
 import ElencoNeighborInAttesa from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx';
 import ElencoNeighborVerificati from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborVerificati.jsx';
+import ChatRichiesta from '../sottosistemi/gestione_comunicazione/pages/ChatRichiesta.jsx';
 
 const RUOLI = {
   BENEFICIARIO: {
@@ -43,6 +44,8 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const [richieste, setRichieste] = useState([]);
   const [erroreRichieste, setErroreRichieste] = useState('');
   const [confermaCreazione, setConfermaCreazione] = useState('');
+  const [richiestaChat, setRichiestaChat] = useState(null);
+  const [bozzeChat, setBozzeChat] = useState({});
 
   useEffect(() => {
     if (identita.ruolo !== 'BENEFICIARIO') {
@@ -95,7 +98,7 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
       <div className="corpo-dashboard">
         <NavigazioneRuolo ruolo={dettaglioRuolo.nome} />
         <main className="contenuto-dashboard" id="contenuto-principale" tabIndex="-1">
-          {identita.ruolo === 'BENEFICIARIO' && !mostraForm && (
+          {identita.ruolo === 'BENEFICIARIO' && !mostraForm && !richiestaChat && (
             <section className="pannello-richieste" aria-labelledby="titolo-richieste">
               <p className="etichetta">Le mie richieste</p>
               <h1 id="titolo-richieste">Le mie richieste</h1>
@@ -109,8 +112,21 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
                   <ul className="elenco-richieste">
                     {richieste.map((richiesta, indice) => (
                       <li key={richiesta.idRichiesta ?? richiesta.codiceRichiesta ?? indice}>
-                        <strong>{richiesta.codiceRichiesta}</strong>
-                        <span>{richiesta.stato}</span>
+                        <div>
+                          <strong>{richiesta.codiceRichiesta}</strong>
+                          <span>{richiesta.stato}</span>
+                        </div>
+                        {richiesta.idRichiesta !== null
+                          && richiesta.idRichiesta !== undefined
+                          && richiesta.stato !== 'IN_ATTESA' && (
+                          <button
+                            className="pulsante-secondario"
+                            type="button"
+                            onClick={() => setRichiestaChat(richiesta)}
+                          >
+                            Apri chat
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -133,10 +149,22 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
               onCreata={richiestaCreata}
             />
           )}
+          {identita.ruolo === 'BENEFICIARIO' && richiestaChat && (
+            <ChatRichiesta
+              idRichiesta={richiestaChat.idRichiesta}
+              codiceRichiesta={richiestaChat.codiceRichiesta}
+              bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
+              onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
+                ...precedenti,
+                [richiestaChat.idRichiesta]: bozza,
+              }))}
+              onChiudi={() => setRichiestaChat(null)}
+            />
+          )}
           {identita.ruolo === 'NEIGHBOR' && errore && (
             <p className="messaggio-errore" role="alert">{errore}</p>
           )}
-          {identita.ruolo === 'NEIGHBOR' && <BachecaRichieste />}
+          {identita.ruolo === 'NEIGHBOR' && <BachecaRichieste identita={identita} />}
           {identita.ruolo === 'COORDINATORE' && (
             <section aria-labelledby="titolo-dashboard">
               <p className="etichetta">{dettaglioRuolo.nome}</p>

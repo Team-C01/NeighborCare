@@ -115,6 +115,15 @@ public class RichiestaDAOImpl implements RichiestaDAO {
     }
 
     @Override
+    public List<Richiesta> trovaPerNeighbor(Integer idNeighbor) {
+        return jdbcTemplate.query(
+            "SELECT * FROM richiesta WHERE id_neighbor = ? ORDER BY data_creazione DESC",
+            (rs, rowNum) -> mappaRichiesta(rs),
+            idNeighbor
+        );
+    }
+
+    @Override
     public List<Richiesta> trovaInAttesaPerComunita(Integer idComunita) {
         return jdbcTemplate.query(
             "SELECT * FROM richiesta WHERE id_comunita = ? AND stato = ? ORDER BY data_creazione DESC",

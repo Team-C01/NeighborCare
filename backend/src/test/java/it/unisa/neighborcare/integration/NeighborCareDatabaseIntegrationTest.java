@@ -46,6 +46,7 @@ import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.model.entity.TipoNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_comunicazione.service.MessaggioService;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.MotivoDisattivazione;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.NeighborService;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
@@ -119,6 +120,9 @@ class NeighborCareDatabaseIntegrationTest {
     @Autowired
     private NeighborService neighborService;
 
+    @Autowired
+    private MessaggioService messaggioService;
+
     @MockitoSpyBean
     private NotificaService notificaService;
 
@@ -156,7 +160,7 @@ class NeighborCareDatabaseIntegrationTest {
                     SELECT chat.id_chat
                     FROM chat
                     JOIN richiesta ON richiesta.id_richiesta = chat.id_richiesta
-                    WHERE richiesta.codice_richiesta IN (?, ?, ?, ?)
+                    WHERE richiesta.codice_richiesta IN (?, ?, ?, ?, ?)
                 )
                 OR id_mittente IN (
                     SELECT id_utente FROM utente_registrato
@@ -167,6 +171,7 @@ class NeighborCareDatabaseIntegrationTest {
                 "REQUEST-DUPLICATE-CHAT-INTEGRATION",
                 "REQUEST-REASSIGNMENT-INTEGRATION",
                 "REQUEST-INVALID-TRANSITION-INTEGRATION",
+                "REQUEST-SERVICE-ROLLBACK-INTEGRATION",
                 "neighbor-integration@example.test",
                 "neighbor-second-integration@example.test",
                 "neighbor-pending-integration@example.test",
@@ -380,6 +385,69 @@ class NeighborCareDatabaseIntegrationTest {
         int idNotifica = notificaDAO.inserisci(notifica);
         assertNotNull(idNotifica);
         assertEquals(1, notificaDAO.trovaPerDestinatario(idBeneficiario).size());
+    }
+
+    @Test
+    void annullaChatMessaggioENotificaSeLaNotificaFallisceDopoLaPersistenza() {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("service-rollback-integration"));
+
+        Neighbor neighbor = nuovoNeighbor(idComunita);
+        neighbor.setEmail(EMAIL_NEIGHBOR_ROLLBACK);
+        neighbor.setCodiceNeighbor("NEIGHBOR-SERVICE-ROLLBACK");
+        int idNeighbor = neighborDAO.inserisci(neighbor);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        beneficiario.setEmail(EMAIL_BENEFICIARY_ROLLBACK);
+        beneficiario.setCodiceBeneficiario("BENEFICIARY-SERVICE-ROLLBACK");
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Richiesta richiesta = nuovaRichiesta(idComunita, idBeneficiario);
+        richiesta.setCodiceRichiesta("REQUEST-SERVICE-ROLLBACK-INTEGRATION");
+        int idRichiesta = richiestaDAO.crea(richiesta);
+        assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idNeighbor));
+
+        doAnswer(invocazione -> {
+            assertEquals(EsitoInvioNotifica.CREATA, invocazione.callRealMethod());
+            assertEquals(1, notificaDAO.trovaPerDestinatario(idNeighbor).size());
+            throw new ErroreDopoInserimentoNotifica();
+        }).when(notificaService).creaNotifica(any(Notifica.class));
+
+        UtenteAutenticato utente = new UtenteAutenticato(
+            idBeneficiario,
+            "Beneficiario",
+            "Sintetico",
+            EMAIL_BENEFICIARY_ROLLBACK,
+            "hash-sintetico",
+            "BENEFICIARIO",
+            idComunita,
+            true
+        );
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+            utente,
+            null,
+            utente.getAuthorities()
+        );
+
+        assertThrows(
+            ErroreDopoInserimentoNotifica.class,
+            () -> messaggioService.inviaMessaggio(idRichiesta, "Messaggio sintetico", authentication)
+        );
+
+        assertTrue(chatDAO.trovaPerRichiesta(idRichiesta).isEmpty());
+        assertEquals(
+            0,
+            jdbcTemplate.queryForObject(
+                """
+                    SELECT COUNT(*)
+                    FROM messaggio
+                    JOIN chat ON chat.id_chat = messaggio.id_chat
+                    WHERE chat.id_richiesta = ?
+                    """,
+                Integer.class,
+                idRichiesta
+            )
+        );
+        assertTrue(notificaDAO.trovaPerDestinatario(idNeighbor).isEmpty());
     }
 
     @Test
