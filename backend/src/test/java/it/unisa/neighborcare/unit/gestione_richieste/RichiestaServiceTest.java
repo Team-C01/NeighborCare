@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.server.ResponseStatusException;
@@ -189,11 +190,12 @@ class RichiestaServiceTest {
         );
         when(iaService.inviaAudio(audio)).thenReturn(datiIncompleti);
 
-        assertThrows(
-            IllegalArgumentException.class,
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class,
             () -> richiestaService.anteprimaRichiestaConIA(audio, authentication)
         );
 
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, exception.getStatusCode());
         verify(richiestaDAO, never()).crea(any(Richiesta.class));
         verify(richiestaDAO, never()).prossimoIdRichiesta();
         verify(notificaService, never()).creaNotifica(any());

@@ -22,6 +22,7 @@ vi.mock('../../src/sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.j
 
 let container;
 let root;
+let mediaRecorderDescriptor;
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,6 +43,12 @@ afterEach(async () => {
   container = undefined;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
   delete navigator.mediaDevices;
+  if (mediaRecorderDescriptor) {
+    Object.defineProperty(window, 'MediaRecorder', mediaRecorderDescriptor);
+    mediaRecorderDescriptor = undefined;
+  } else {
+    delete window.MediaRecorder;
+  }
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -114,10 +121,12 @@ async function cliccaPulsante(testo) {
   });
 }
 
-function configuraMicrofono(payloadAudio = 'audio') {
+function configuraMicrofono(payloadAudio = 'audio', errorePermesso = null) {
   const traccia = { stop: vi.fn() };
   const flusso = { getTracks: () => [traccia] };
-  const getUserMedia = vi.fn().mockResolvedValue(flusso);
+  const getUserMedia = errorePermesso
+    ? vi.fn().mockRejectedValue(errorePermesso)
+    : vi.fn().mockResolvedValue(flusso);
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: { getUserMedia },
@@ -133,14 +142,21 @@ function configuraMicrofono(payloadAudio = 'audio') {
     start() {}
 
     stop() {
-      this.ondataavailable?.({
-        data: new Blob([payloadAudio], { type: this.mimeType }),
+      queueMicrotask(() => {
+        this.ondataavailable?.({
+          data: new Blob([payloadAudio], { type: this.mimeType }),
+        });
+        this.onstop?.();
       });
-      this.onstop?.();
     }
   }
 
+  mediaRecorderDescriptor = Object.getOwnPropertyDescriptor(window, 'MediaRecorder');
   vi.stubGlobal('MediaRecorder', RegistratoreFinto);
+  Object.defineProperty(window, 'MediaRecorder', {
+    configurable: true,
+    value: RegistratoreFinto,
+  });
   let tempo = 0;
   vi.spyOn(Date, 'now').mockImplementation(() => {
     return tempo;
@@ -161,6 +177,7 @@ async function generaRiepilogo(dati, payloadAudio = 'audio') {
   await cliccaPulsante('Avvia registrazione');
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
 }
 
 function datiRichiestaIA(overrides = {}) {
@@ -258,15 +275,15 @@ it('TC_B_02 mostra un feedback accessibile in caso di errore di rete', async () 
 });
 
 it('TC_B_14.1 propone il fallback manuale se il permesso microfono è negato', async () => {
-  const getUserMedia = vi.fn().mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'));
-  Object.defineProperty(navigator, 'mediaDevices', {
-    configurable: true,
-    value: { getUserMedia },
-  });
+  const { getUserMedia } = configuraMicrofono(
+    'audio',
+    new DOMException('Permission denied', 'NotAllowedError'),
+  );
   await renderForm();
   await cliccaPulsante('Inserisci con la voce');
   await cliccaPulsante('Avvia registrazione');
 
+  expect(getUserMedia).toHaveBeenCalledOnce();
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     'Impossibile accedere al microfono.',
   );
@@ -299,6 +316,7 @@ it('TC_B_14.4 offre il modulo manuale quando il servizio IA non è disponibile',
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
 
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     'compila il modulo manualmente',
   );
@@ -316,6 +334,7 @@ it('TC_B_14.5 non mostra il riepilogo né salva quando la trascrizione fallisce'
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
 
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
   expect(container.textContent).not.toContain('Riepilogo della richiesta vocale');
   expect(container.querySelector('[role="alert"]')).not.toBeNull();
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
