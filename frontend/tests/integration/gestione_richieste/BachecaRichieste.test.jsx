@@ -6,6 +6,7 @@ import BachecaRichieste from '../../../src/sottosistemi/gestione_richieste/pages
 const richiestaService = vi.hoisted(() => ({
   accettaRichiesta: vi.fn(),
   ottieniDettagliParziali: vi.fn(),
+  ottieniRichiesteAssegnate: vi.fn(),
   ottieniRichiesteDisponibili: vi.fn(),
 }));
 
@@ -85,6 +86,7 @@ beforeEach(() => {
   richiestaService.ottieniRichiesteDisponibili.mockResolvedValue([
     richiestaDisponibile,
   ]);
+  richiestaService.ottieniRichiesteAssegnate.mockResolvedValue([]);
   richiestaService.ottieniDettagliParziali.mockResolvedValue(dettagliParziali);
   richiestaService.accettaRichiesta.mockResolvedValue(dettagliCompleti);
 
