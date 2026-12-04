@@ -105,13 +105,22 @@ class RichiestaPresaInCaricoTest {
 
     @Test
     void TC_NB_06_4_esponeSoloDettagliParzialiPrimaDellAccettazione() {
+
+        when(richiestaDAO.trovaPerId(ID_RICHIESTA))
+                .thenReturn(Optional.of(richiesta));
+
         RichiestaDettaglioParzialeDTO dettagli =
-            richiestaService.ottieniDettagliParziali(ID_RICHIESTA, autenticazioneNeighbor);
+                richiestaService.ottieniDettagliParziali(
+                        ID_RICHIESTA,
+                        autenticazioneNeighbor
+                );
 
         assertEquals("REQ-03062027-0120", dettagli.codiceRichiesta());
         assertFalse(dettagli.luogoRitiro().contains("123"));
         assertFalse(dettagli.luogoConsegna().contains("456"));
-        verify(richiestaDAO, never()).assegnaNeighbor(any(), any());
+
+        verify(richiestaDAO, never())
+                .assegnaNeighbor(any(), any());
     }
 
     @Test
@@ -200,14 +209,29 @@ class RichiestaPresaInCaricoTest {
 
     @Test
     void TC_NB_06_6_nonNotificaQuandoLaRichiestaNonEpiuDisponibile() {
-        when(richiestaDAO.assegnaNeighbor(ID_RICHIESTA, ID_NEIGHBOR)).thenReturn(false);
 
-        assertThrows(
-            ResponseStatusException.class,
-            () -> richiestaService.accettaRichiesta(ID_RICHIESTA, autenticazioneNeighbor)
+        when(richiestaDAO.trovaPerId(ID_RICHIESTA))
+                .thenReturn(Optional.of(richiesta));
+
+        when(richiestaDAO.assegnaNeighbor(ID_RICHIESTA, ID_NEIGHBOR))
+                .thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> richiestaService.accettaRichiesta(
+                        ID_RICHIESTA,
+                        autenticazioneNeighbor
+                )
         );
 
-        verify(notificaService, never()).creaNotifica(any(Notifica.class));
+        assertEquals(409, exception.getStatusCode().value());
+
+        verify(richiestaDAO)
+                .assegnaNeighbor(ID_RICHIESTA, ID_NEIGHBOR);
+
+        verify(notificaService, never())
+                .creaNotifica(any(Notifica.class));
+
         assertEquals(StatoRichiesta.IN_ATTESA, richiesta.getStato());
         assertNull(richiesta.getIdNeighbor());
     }
