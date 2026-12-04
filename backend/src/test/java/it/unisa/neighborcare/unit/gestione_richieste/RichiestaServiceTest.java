@@ -228,6 +228,34 @@ class RichiestaServiceTest {
     }
 
     @Test
+    void restituisceRichiesteAssegnateAlNeighborVerificato() {
+        Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(ID_UTENTE);
+        neighbor.setIdComunita(ID_COMUNITA);
+        neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
+        Richiesta richiesta = new Richiesta();
+        richiesta.setIdNeighbor(ID_UTENTE);
+        when(neighborDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(neighbor));
+        when(richiestaDAO.trovaPerNeighbor(ID_UTENTE)).thenReturn(List.of(richiesta));
+
+        assertEquals(
+            List.of(richiesta),
+            richiestaService.ottieniRichiesteAssegnate(neighborAuthentication)
+        );
+        verify(richiestaDAO).trovaPerNeighbor(ID_UTENTE);
+    }
+
+    @Test
+    void rifiutaLaConsultazioneDelleAssegnatePerUnBeneficiario() {
+        assertThrows(
+            ResponseStatusException.class,
+            () -> richiestaService.ottieniRichiesteAssegnate(authentication)
+        );
+        verify(richiestaDAO, never()).trovaPerNeighbor(any());
+    }
+
+    @Test
     void rendeDisponibiliAllaComunitaLeRichiesteInAttesa() {
         Richiesta richiesta = new Richiesta();
         richiesta.setStato(StatoRichiesta.IN_ATTESA);

@@ -36,6 +36,7 @@ import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.Richiest
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioParzialeDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDisponibileDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaController;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaChatDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RisultatoCreazioneRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
@@ -93,6 +94,21 @@ class RichiestaControllerTest {
         assertEquals("REQ-23052027-0099", risposta.get(0).codiceRichiesta());
         assertEquals("IN_ATTESA", risposta.get(0).stato());
         verify(richiestaService).ottieniRichiesteBeneficiario(authentication);
+    }
+
+    @Test
+    void assegnateRestituisceRichiesteChatConCampiPubbliciLimitati() {
+        Richiesta richiesta = richiesta("REQ-23052027-0099");
+        when(richiestaService.ottieniRichiesteAssegnate(authentication))
+            .thenReturn(List.of(richiesta));
+
+        List<RichiestaChatDTO> risposta = richiestaController.assegnate(authentication);
+
+        assertEquals(
+            List.of(new RichiestaChatDTO(1, "REQ-23052027-0099", "IN_ATTESA")),
+            risposta
+        );
+        verify(richiestaService).ottieniRichiesteAssegnate(authentication);
     }
 
     @Test
