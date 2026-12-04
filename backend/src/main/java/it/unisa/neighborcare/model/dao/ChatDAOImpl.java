@@ -21,19 +21,15 @@ public class ChatDAOImpl implements ChatDAO {
     @Override
     public int crea(Chat chat) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        int inserite = jdbcTemplate.update(connection -> {
+        jdbcTemplate.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO chat(id_richiesta) VALUES (?) ON CONFLICT (id_richiesta) DO NOTHING",
+                "INSERT INTO chat(id_richiesta) VALUES (?)",
                 new String[]{"id_chat"}
             );
             ps.setInt(1, chat.getIdRichiesta());
             return ps;
         }, keyHolder);
-        Number key = inserite == 1
-            ? keyHolder.getKey()
-            : trovaPerRichiesta(chat.getIdRichiesta())
-                .map(Chat::getIdChat)
-                .orElse(null);
+        Number key = keyHolder.getKey();
         if (key == null) {
             throw new IllegalStateException("Impossibile ottenere id_chat");
         }
