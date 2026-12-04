@@ -29,9 +29,12 @@ import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.model.entity.TipoNotifica;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
-import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioCompletoDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioParzialeDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.DatiIAInvalidiException;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAService;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAServiceNonDisponibileException;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.RuoloUtente;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
 
@@ -49,6 +52,7 @@ public class RichiestaService {
     private final BeneficiarioDAO beneficiarioDAO;
     private final NeighborDAO neighborDAO;
     private final NotificaService notificaService;
+    private final IAService iaService;
     private final Clock clock;
     private final ValidatoreCampo obbligatorio = creaValidatore(new CampoObbligatorioStrategy());
     private final ValidatoreCampo descrizione = creaValidatore(new DescrizioneValidationStrategy());
@@ -61,17 +65,27 @@ public class RichiestaService {
         RichiestaDAO richiestaDAO,
         BeneficiarioDAO beneficiarioDAO,
         NeighborDAO neighborDAO,
+        NotificaService notificaService,
+        IAService iaService
+    ) {
+        this(richiestaDAO, beneficiarioDAO, neighborDAO, notificaService, iaService, Clock.systemDefaultZone());
+    }
+
+    public RichiestaService(
+        RichiestaDAO richiestaDAO,
+        BeneficiarioDAO beneficiarioDAO,
+        NeighborDAO neighborDAO,
         NotificaService notificaService
     ) {
-        this(richiestaDAO, beneficiarioDAO, neighborDAO, notificaService, Clock.systemDefaultZone());
+        this(richiestaDAO, beneficiarioDAO, neighborDAO, notificaService, null, Clock.systemDefaultZone());
     }
 
     RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO, Clock clock) {
-        this(richiestaDAO, beneficiarioDAO, null, null, clock);
+        this(richiestaDAO, beneficiarioDAO, null, null, null, clock);
     }
 
     public RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO) {
-        this(richiestaDAO, beneficiarioDAO, null, null, Clock.systemDefaultZone());
+        this(richiestaDAO, beneficiarioDAO, null, null, null, Clock.systemDefaultZone());
     }
 
     private RichiestaService(
@@ -79,13 +93,45 @@ public class RichiestaService {
         BeneficiarioDAO beneficiarioDAO,
         NeighborDAO neighborDAO,
         NotificaService notificaService,
+        IAService iaService,
         Clock clock
     ) {
         this.richiestaDAO = richiestaDAO;
         this.beneficiarioDAO = beneficiarioDAO;
         this.neighborDAO = neighborDAO;
         this.notificaService = notificaService;
+        this.iaService = iaService;
         this.clock = clock;
+    }
+
+    public DatiRichiestaDTO anteprimaRichiestaConIA(byte[] audio, Authentication authentication) {
+        UtenteAutenticato utente = utenteAutenticato(authentication);
+        if (utente == null || !RuoloUtente.BENEFICIARIO.equals(utente.getRuolo())) {
+            throw new SecurityException("Solo un Beneficiario può elaborare una richiesta vocale");
+        }
+        beneficiarioDAO.trovaPerIdUtente(utente.getIdUtente())
+            .filter(beneficiario -> beneficiario.getIdComunita().equals(utente.getIdComunita()))
+            .orElseThrow(() -> new SecurityException("Beneficiario o comunità non valida"));
+        if (iaService == null) {
+            throw new IllegalStateException("Servizio IA non configurato");
+        }
+
+        DatiRichiestaDTO dati;
+        try {
+            dati = iaService.inviaAudio(audio);
+            valida(dati);
+        } catch (DatiIAInvalidiException | IllegalArgumentException errore) {
+            throw new ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "L'audio è incomprensibile o contiene campi mancanti/non validi"
+            );
+        } catch (IAServiceNonDisponibileException errore) {
+            throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Il servizio IA non è al momento disponibile"
+            );
+        }
+        return dati;
     }
 
     public Richiesta creaRichiesta(DatiRichiestaDTO dati, Authentication authentication) {

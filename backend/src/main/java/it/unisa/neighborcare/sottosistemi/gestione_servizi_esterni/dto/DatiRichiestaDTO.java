@@ -1,4 +1,4 @@
-package it.unisa.neighborcare.sottosistemi.gestione_richieste.controller;
+package it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto;
 
 public record DatiRichiestaDTO(
     String tipologiaCommissione,

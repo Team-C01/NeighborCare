@@ -31,7 +31,7 @@ public class FasciaOrariaValidationStrategy implements ValidationStrategy {
         if (valore == null || valore.isBlank()) {
             throw new IllegalArgumentException("Fascia oraria mancante");
         }
-        String[] estremi = valore.split("\\s*-\\s*", -1);
+        String[] estremi = valore.split("\\s*[-–]\\s*", -1);
         if (estremi.length != 2) {
             throw new IllegalArgumentException("Formato fascia oraria non valido");
         }
@@ -39,7 +39,7 @@ public class FasciaOrariaValidationStrategy implements ValidationStrategy {
         LocalTime fine = LocalTime.parse(estremi[1], ORE);
         if (inizio.getMinute() != 0
             || inizio.getHour() < 8
-            || inizio.getHour() >= 16
+            || inizio.getHour() > 18
             || !fine.equals(inizio.plusMinutes(60))) {
             throw new IllegalArgumentException("Fascia oraria non ammessa");
         }
