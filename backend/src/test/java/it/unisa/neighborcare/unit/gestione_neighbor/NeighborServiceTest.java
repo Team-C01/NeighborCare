@@ -2,11 +2,13 @@ package it.unisa.neighborcare.unit.gestione_neighbor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -15,12 +17,18 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.dao.NeighborDAO;
+import it.unisa.neighborcare.model.dao.RichiestaDAO;
 import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.model.entity.Notifica;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.TipoNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.MotivoDisattivazione;
 import it.unisa.neighborcare.sottosistemi.gestione_neighbor.service.NeighborService;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
@@ -33,6 +41,9 @@ class NeighborServiceTest {
 
     @Mock
     private NeighborDAO neighborDAO;
+
+    @Mock
+    private RichiestaDAO richiestaDAO;
 
     @Mock
     private NotificaService notificaService;
@@ -239,6 +250,420 @@ class NeighborServiceTest {
         );
     }
 
+    @Test
+    void tcC09_1CodiceAssenteONonValorizzatoBloccaLaDisattivazione() {
+        for (String codiceNeighbor : new String[] {null, "", " "}) {
+            assertStatus(
+                HttpStatus.BAD_REQUEST,
+                () -> neighborService.disattivaNeighbor(
+                    codiceNeighbor,
+                    ID_COMUNITA,
+                    MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                    null
+                )
+            );
+        }
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void restituisceSoloINeighborVerificatiDellaComunita() {
+        Neighbor neighbor = neighborVerificato();
+        when(neighborDAO.trovaVerificatiPerComunita(ID_COMUNITA))
+            .thenReturn(List.of(neighbor));
+
+        assertEquals(List.of(neighbor), neighborService.ottieniNeighborsVerificati(ID_COMUNITA));
+    }
+
+    @Test
+    void tcC09_2ProfiloNonVerificatoNonEAccessibile() {
+        when(neighborDAO.trovaVerificatoPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.empty());
+
+        assertStatus(
+            HttpStatus.NOT_FOUND,
+            () -> neighborService.ottieniProfiloVerificato(CODICE_NEIGHBOR, ID_COMUNITA)
+        );
+    }
+
+    @Test
+    void restituisceIlProfiloVerificatoDellaComunita() {
+        Neighbor neighbor = neighborVerificato();
+        when(neighborDAO.trovaVerificatoPerCodiceEComunita(CODICE_NEIGHBOR, ID_COMUNITA))
+            .thenReturn(Optional.of(neighbor));
+
+        assertEquals(neighbor, neighborService.ottieniProfiloVerificato(CODICE_NEIGHBOR, ID_COMUNITA));
+    }
+
+    @Test
+    void tcC09_2NeighborGiaDisattivatoNonVieneDisattivatoDiNuovo() {
+        Neighbor neighbor = neighborVerificato();
+        neighbor.setStatoNeighbor(StatoNeighbor.DISATTIVATO);
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(neighbor));
+
+        assertStatus(
+            HttpStatus.CONFLICT,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void neighborInesistenteNonVieneDisattivato() {
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.empty());
+
+        assertStatus(
+            HttpStatus.NOT_FOUND,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void neighborNonPiuDisponibileSottoLockNonVieneDisattivato() {
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR))
+            .thenReturn(Optional.of(neighborVerificato()));
+        when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE)).thenReturn(Optional.empty());
+
+        assertStatus(
+            HttpStatus.NOT_FOUND,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void neighborModificatoPrimaDelLockNonVieneDisattivato() {
+        Neighbor selezionato = neighborVerificato();
+        Neighbor neighborBloccato = neighborVerificato();
+        neighborBloccato.setStatoNeighbor(StatoNeighbor.DISATTIVATO);
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(selezionato));
+        when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE))
+            .thenReturn(Optional.of(neighborBloccato));
+
+        assertStatus(
+            HttpStatus.CONFLICT,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void comunitaDiversaRilevataSottoLockBloccaLaDisattivazione() {
+        Neighbor selezionato = neighborVerificato();
+        Neighbor neighborBloccato = neighborVerificato();
+        neighborBloccato.setIdComunita(ID_COMUNITA + 1);
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(selezionato));
+        when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE))
+            .thenReturn(Optional.of(neighborBloccato));
+
+        assertStatus(
+            HttpStatus.FORBIDDEN,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void bloccaLaDisattivazioneSeIlNeighborAppartieneAUnAltraComunita() {
+        Neighbor neighbor = neighborVerificato();
+        neighbor.setIdComunita(ID_COMUNITA + 1);
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(neighbor));
+
+        assertStatus(
+            HttpStatus.FORBIDDEN,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void tcC09_3RichiestaInCaricoBloccaLaDisattivazione() {
+        preparaDisattivazione();
+        when(richiestaDAO.haRichiesteInCarico(ID_UTENTE)).thenReturn(true);
+
+        assertStatus(
+            HttpStatus.CONFLICT,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verify(neighborDAO, never()).disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie");
+        verify(notificaService, never()).creaNotifica(any(Notifica.class));
+    }
+
+    @Test
+    void tcC09_4MotivoAssenteVieneRifiutato() {
+        assertStatus(
+            HttpStatus.BAD_REQUEST,
+            () -> neighborService.disattivaNeighbor(CODICE_NEIGHBOR, ID_COMUNITA, null, null)
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void tcC09_5NoteOltre255CaratteriVengonoRifiutate() {
+        String note = "n".repeat(256);
+
+        assertStatus(
+            HttpStatus.BAD_REQUEST,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                note
+            )
+        );
+
+        verificaNessunaDisattivazione();
+    }
+
+    @Test
+    void tcC09_6DisattivaConNoteAssentiENotificaDopoIlCommit() {
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
+
+        avviaSincronizzazioneTransazione();
+        try {
+            neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            );
+
+            verify(neighborDAO).disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie");
+            verify(notificaService).creaNotifica(any(Notifica.class));
+            verify(notificaService, never()).inviaEmailDopoCommit(any(Notifica.class));
+
+            eseguiCallbackDopoCommit();
+            verify(notificaService).inviaEmailDopoCommit(any(Notifica.class));
+        } finally {
+            terminaSincronizzazioneTransazione();
+        }
+    }
+
+    @Test
+    void tcC09_7DisattivaConNoteEComunicazioneComposta() {
+        String note = "Trasferimento in un'altra città";
+        String motivoCompleto = "Dimissioni volontarie - " + note;
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, motivoCompleto)).thenReturn(true);
+        when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.NON_CONFIGURATA);
+
+        eseguiDisattivazioneConCommit(note);
+
+        verify(neighborDAO).disattiva(CODICE_NEIGHBOR, motivoCompleto);
+        ArgumentCaptor<Notifica> notifica = ArgumentCaptor.forClass(Notifica.class);
+        verify(notificaService).creaNotifica(notifica.capture());
+        assertEquals(TipoNotifica.DISATTIVAZIONE_CONFERMATA, notifica.getValue().getTipoNotifica());
+        assertTrue(notifica.getValue().getTesto().contains(motivoCompleto));
+        verify(notificaService).inviaEmailDopoCommit(any(Notifica.class));
+    }
+
+    @Test
+    void accettaNoteAlLimiteDi255Caratteri() {
+        String note = "n".repeat(255);
+        String motivoCompleto = "Dimissioni volontarie - " + note;
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, motivoCompleto)).thenReturn(true);
+
+        eseguiDisattivazioneConCommit(note);
+
+        verify(neighborDAO).disattiva(CODICE_NEIGHBOR, motivoCompleto);
+    }
+
+    @Test
+    void accettaNoteDiUnCarattere() {
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(
+            CODICE_NEIGHBOR,
+            "Dimissioni volontarie - x"
+        )).thenReturn(true);
+
+        eseguiDisattivazioneConCommit("x");
+
+        verify(neighborDAO).disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie - x");
+    }
+
+    @Test
+    void normalizzaNoteVuoteOSpaziComeAssenti() {
+        for (String note : List.of("", "   ")) {
+            preparaDisattivazione();
+            when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
+
+            eseguiDisattivazioneConCommit(note);
+        }
+
+        verify(neighborDAO, org.mockito.Mockito.times(2))
+            .disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie");
+    }
+
+    @Test
+    void aggiornamentoCondizionaleFallitoNonCreaNotifica() {
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(false);
+
+        assertStatus(
+            HttpStatus.CONFLICT,
+            () -> neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                null
+            )
+        );
+
+        verify(notificaService, never()).creaNotifica(any(Notifica.class));
+    }
+
+    @Test
+    void esitoEmailNonConfigurataNonAnnullaLaDisattivazione() {
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
+        when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.NON_CONFIGURATA);
+
+        eseguiDisattivazioneConCommit(null);
+
+        verify(neighborDAO).disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie");
+        verify(notificaService).creaNotifica(any(Notifica.class));
+        verify(notificaService).inviaEmailDopoCommit(any(Notifica.class));
+    }
+
+    @Test
+    void esitoEmailFallitaNonAnnullaLaDisattivazione() {
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
+        when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.FALLITA);
+
+        eseguiDisattivazioneConCommit(null);
+
+        verify(neighborDAO).disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie");
+        verify(notificaService).creaNotifica(any(Notifica.class));
+        verify(notificaService).inviaEmailDopoCommit(any(Notifica.class));
+    }
+
+    @Test
+    void inviaEmailSubitoQuandoNonEsisteUnaSincronizzazioneDiCommit() {
+        preparaDisattivazione();
+        when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
+        when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.NON_CONFIGURATA);
+
+        neighborService.disattivaNeighbor(
+            CODICE_NEIGHBOR,
+            ID_COMUNITA,
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+            null
+        );
+
+        verify(notificaService).inviaEmailDopoCommit(any(Notifica.class));
+    }
+
+    @Test
+    void motivoDisattivazioneEsponeLaDescrizioneDiDominio() {
+        assertEquals(
+            "Dimissioni volontarie",
+            MotivoDisattivazione.DIMISSIONI_VOLONTARIE.getDescrizione()
+        );
+    }
+
+    private void preparaDisattivazione() {
+        Neighbor neighbor = neighborVerificato();
+        when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(neighbor));
+        when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE)).thenReturn(Optional.of(neighbor));
+        when(richiestaDAO.haRichiesteInCarico(ID_UTENTE)).thenReturn(false);
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
+    }
+
+    private void eseguiDisattivazioneConCommit(String note) {
+        avviaSincronizzazioneTransazione();
+        try {
+            neighborService.disattivaNeighbor(
+                CODICE_NEIGHBOR,
+                ID_COMUNITA,
+                MotivoDisattivazione.DIMISSIONI_VOLONTARIE,
+                note
+            );
+            eseguiCallbackDopoCommit();
+        } finally {
+            terminaSincronizzazioneTransazione();
+        }
+    }
+
+    private static void avviaSincronizzazioneTransazione() {
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+    }
+
+    private static void eseguiCallbackDopoCommit() {
+        for (TransactionSynchronization sincronizzazione
+            : TransactionSynchronizationManager.getSynchronizations()) {
+            sincronizzazione.afterCommit();
+        }
+    }
+
+    private static void terminaSincronizzazioneTransazione() {
+        TransactionSynchronizationManager.clearSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(false);
+    }
+
+    private void verificaNessunaDisattivazione() {
+        verify(neighborDAO, never()).disattiva(any(), any());
+        verify(notificaService, never()).creaNotifica(any(Notifica.class));
+    }
+
+    private static void assertStatus(HttpStatus status, Runnable operazione) {
+        ResponseStatusException errore = assertThrows(ResponseStatusException.class, operazione::run);
+        assertEquals(status, errore.getStatusCode());
+    }
+
     private void verificaNessunaTransizioneONotifica() {
         verify(neighborDAO, never()).aggiornaStatoInAttesa(
             any(),
@@ -254,6 +679,15 @@ class NeighborServiceTest {
         neighbor.setIdUtente(ID_UTENTE);
         neighbor.setIdComunita(ID_COMUNITA);
         neighbor.setStatoNeighbor(StatoNeighbor.IN_ATTESA_DI_VERIFICA);
+        return neighbor;
+    }
+
+    private static Neighbor neighborVerificato() {
+        Neighbor neighbor = new Neighbor();
+        neighbor.setCodiceNeighbor(CODICE_NEIGHBOR);
+        neighbor.setIdUtente(ID_UTENTE);
+        neighbor.setIdComunita(ID_COMUNITA);
+        neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
         return neighbor;
     }
 }
