@@ -4,6 +4,13 @@ export function creaRichiesta(dati) {
   return inviaRichiestaApi('/richieste', { method: 'POST', body: dati });
 }
 
+export function elaboraRichiestaConIA(audio, durataSecondi) {
+  const dati = new FormData();
+  dati.append('audio', audio, 'registrazione');
+  dati.append('durataSecondi', String(durataSecondi));
+  return inviaRichiestaApi('/richieste/ia', { method: 'POST', body: dati });
+}
+
 export function ottieniRichiesteMie() {
   return inviaRichiestaApi('/richieste/mie');
 }

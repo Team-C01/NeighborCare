@@ -25,8 +25,10 @@ class ValidazioneRichiestaTest {
         FasciaOrariaValidationStrategy strategia = new FasciaOrariaValidationStrategy();
 
         assertTrue(strategia.valida("10:00 - 11:00"));
+        assertTrue(strategia.valida("18:00 - 19:00"));
         assertFalse(strategia.valida(null));
         assertFalse(strategia.valida("10:00 - 10:30"));
+        assertFalse(strategia.valida("19:00 - 20:00"));
         assertFalse(strategia.valida("intervallo non valido"));
     }
 

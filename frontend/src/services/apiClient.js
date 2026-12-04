@@ -18,8 +18,9 @@ function leggiTokenCsrf() {
 
 export async function inviaRichiestaApi(percorso, { method = 'GET', body } = {}) {
   const intestazioni = {};
+  const corpoMultipart = typeof FormData !== 'undefined' && body instanceof FormData;
 
-  if (body !== undefined) {
+  if (body !== undefined && !corpoMultipart) {
     intestazioni['Content-Type'] = 'application/json';
   }
 
@@ -35,7 +36,7 @@ export async function inviaRichiestaApi(percorso, { method = 'GET', body } = {})
     method,
     credentials: 'same-origin',
     headers: intestazioni,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: corpoMultipart ? body : JSON.stringify(body) }),
   });
 
   if (!risposta.ok) {
