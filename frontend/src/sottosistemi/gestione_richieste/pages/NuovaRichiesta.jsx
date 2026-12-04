@@ -52,7 +52,7 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
   const [elaborazioneInCorso, setElaborazioneInCorso] = useState(false);
   const [registrazioneInCorso, setRegistrazioneInCorso] = useState(false);
   const [secondiRegistrazione, setSecondiRegistrazione] = useState(0);
-  const [modalita, setModalita] = useState('voce');
+  const [modalita, setModalita] = useState('manuale');
   const [riepilogoIA, setRiepilogoIA] = useState(false);
   const registratoreRef = useRef(null);
   const flussoRef = useRef(null);

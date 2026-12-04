@@ -2,9 +2,9 @@ package it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service;
 
 import java.nio.charset.StandardCharsets;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.stereotype.Component;
 
@@ -13,9 +13,9 @@ import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichi
 @Component
 public class ExternalIAAdapter implements IAService {
     private final ExternalIAServiceAPI externalClient;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public ExternalIAAdapter(ExternalIAServiceAPI externalClient, ObjectMapper objectMapper) {
+    public ExternalIAAdapter(ExternalIAServiceAPI externalClient, JsonMapper objectMapper) {
         this.externalClient = externalClient;
         this.objectMapper = objectMapper;
     }
@@ -38,7 +38,7 @@ public class ExternalIAAdapter implements IAService {
                 testo(dati, "fasciaOrariaRitiro"),
                 testo(dati, "fasciaOrariaConsegna")
             );
-        } catch (JsonProcessingException errore) {
+        } catch (JacksonException errore) {
             throw new DatiIAInvalidiException(errore);
         }
     }
