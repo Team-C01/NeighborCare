@@ -11,6 +11,7 @@ public interface RichiestaDAO {
     Optional<Richiesta> trovaPerId(Integer idRichiesta);
     Optional<Richiesta> trovaPerCodice(String codiceRichiesta);
     List<Richiesta> trovaPerBeneficiario(Integer idBeneficiario);
+    List<Richiesta> trovaPerNeighbor(Integer idNeighbor);
     List<Richiesta> trovaInAttesaPerComunita(Integer idComunita);
     int prossimoIdRichiesta();
     @Deprecated

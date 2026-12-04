@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   accettaRichiesta,
   ottieniDettagliParziali,
+  ottieniRichiesteAssegnate,
   ottieniRichiesteDisponibili,
 } from '../services/richiestaService.js';
+import ChatRichiesta from '../../gestione_comunicazione/pages/ChatRichiesta.jsx';
 import './bacheca-richieste.css';
 
 const CODICE_PERMESSO_NEGATO = 1;
@@ -44,7 +46,7 @@ function orario(valore) {
     : data.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-function BachecaRichieste() {
+function BachecaRichieste({ identita }) {
   const [posizioneDisponibile, setPosizioneDisponibile] = useState(false);
   const [verificaPosizioneInCorso, setVerificaPosizioneInCorso] = useState(false);
   const [errorePosizione, setErrorePosizione] = useState('');
@@ -61,6 +63,28 @@ function BachecaRichieste() {
   const [erroreDettagli, setErroreDettagli] = useState('');
   const [erroreAccettazione, setErroreAccettazione] = useState(false);
   const [messaggio, setMessaggio] = useState('');
+  const [bozzeChat, setBozzeChat] = useState({});
+  const [richiesteAssegnate, setRichiesteAssegnate] = useState([]);
+  const [caricamentoAssegnate, setCaricamentoAssegnate] = useState(true);
+  const [erroreAssegnate, setErroreAssegnate] = useState('');
+  const [richiestaChat, setRichiestaChat] = useState(null);
+
+  useEffect(() => {
+    let attivo = true;
+    ottieniRichiesteAssegnate()
+      .then((elenco) => {
+        if (attivo) setRichiesteAssegnate(elenco);
+      })
+      .catch((errore) => {
+        if (attivo) setErroreAssegnate(messaggioErrore(errore, 'caricare le richieste assegnate'));
+      })
+      .finally(() => {
+        if (attivo) setCaricamentoAssegnate(false);
+      });
+    return () => {
+      attivo = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!posizioneDisponibile) return undefined;
@@ -193,7 +217,41 @@ function BachecaRichieste() {
       <p className="etichetta">Neighbor</p>
       <h1 id="titolo-bacheca-richieste">Bacheca richieste</h1>
 
-      {!posizioneDisponibile && (
+      {schermata === 'bacheca' && (
+        <section className="bacheca-dettaglio" aria-labelledby="titolo-richieste-assegnate">
+          <h2 id="titolo-richieste-assegnate">Le tue richieste</h2>
+          {erroreAssegnate && <p className="messaggio-errore" role="alert">{erroreAssegnate}</p>}
+          {caricamentoAssegnate && <p role="status">Caricamento delle richieste assegnate…</p>}
+          {!caricamentoAssegnate && !erroreAssegnate && richiesteAssegnate.length === 0 && (
+            <p>Non hai richieste assegnate.</p>
+          )}
+          {richiesteAssegnate.length > 0 && (
+            <ul className="bacheca-elenco" aria-label="Richieste assegnate">
+              {richiesteAssegnate.map((richiesta) => (
+                <li key={richiesta.idRichiesta}>
+                  <div>
+                    <strong>{richiesta.codiceRichiesta}</strong>
+                    <span>{richiesta.stato}</span>
+                  </div>
+                  <button
+                    className="pulsante-secondario"
+                    type="button"
+                    onClick={() => {
+                      setIdSelezionato(richiesta.idRichiesta);
+                      setRichiestaChat(richiesta);
+                      setSchermata('chat');
+                    }}
+                  >
+                    Apri chat
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!posizioneDisponibile && schermata === 'bacheca' && (
         <div className="bacheca-posizione">
           <p>Attiva la geolocalizzazione per accedere alle richieste della tua comunità.</p>
           <p>La posizione serve solo a verificare il permesso e non viene inviata al sistema.</p>
@@ -354,7 +412,40 @@ function BachecaRichieste() {
           <button className="pulsante-secondario" type="button" onClick={tornaAllaBacheca}>
             Torna alla bacheca
           </button>
+          <button
+            className="pulsante-primario"
+            type="button"
+            onClick={() => {
+              setRichiestaChat({
+                idRichiesta: idSelezionato,
+                codiceRichiesta: dettagliCompleti.codiceRichiesta,
+              });
+              setSchermata('chat');
+            }}
+          >
+            Apri chat con il Beneficiario
+          </button>
         </div>
+      )}
+
+      {schermata === 'chat' && idSelezionato !== null && richiestaChat && (
+        <ChatRichiesta
+          idRichiesta={richiestaChat.idRichiesta}
+          codiceRichiesta={richiestaChat.codiceRichiesta}
+          bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
+          onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
+            ...precedenti,
+            [richiestaChat.idRichiesta]: bozza,
+          }))}
+          onChiudi={() => {
+            setRichiestaChat(null);
+            setSchermata(
+              dettagliCompleti?.codiceRichiesta === richiestaChat.codiceRichiesta
+                ? 'completi'
+                : 'bacheca',
+            );
+          }}
+        />
       )}
     </section>
   );

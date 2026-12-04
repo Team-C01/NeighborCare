@@ -48,6 +48,13 @@ public class RichiestaController {
             .toList();
     }
 
+    @GetMapping("/assegnate")
+    public List<RichiestaChatDTO> assegnate(Authentication authentication) {
+        return richiestaService.ottieniRichiesteAssegnate(authentication).stream()
+            .map(RichiestaChatDTO::daEntita)
+            .toList();
+    }
+
     @GetMapping("/comunita")
     public List<RichiestaDisponibileDTO> dellaComunita(Authentication authentication) {
         return richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication).stream()

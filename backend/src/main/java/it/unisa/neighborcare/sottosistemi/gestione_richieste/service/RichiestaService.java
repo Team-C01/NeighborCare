@@ -146,6 +146,12 @@ public class RichiestaService {
         return richiestaDAO.trovaPerBeneficiario(utente.getIdUtente());
     }
 
+    public List<Richiesta> ottieniRichiesteAssegnate(Authentication authentication) {
+        UtenteAutenticato utente = neighborAutenticato(authentication);
+        ottieniNeighborVerificato(utente);
+        return richiestaDAO.trovaPerNeighbor(utente.getIdUtente());
+    }
+
     public List<Richiesta> ottieniRichiesteInAttesaDellaComunita(Authentication authentication) {
         UtenteAutenticato utente = neighborAutenticato(authentication);
         ottieniNeighborVerificato(utente);

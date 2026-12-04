@@ -8,6 +8,10 @@ export function ottieniRichiesteMie() {
   return inviaRichiestaApi('/richieste/mie');
 }
 
+export function ottieniRichiesteAssegnate() {
+  return inviaRichiestaApi('/richieste/assegnate');
+}
+
 export function ottieniRichiesteDisponibili() {
   return inviaRichiestaApi('/richieste/comunita');
 }
