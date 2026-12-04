@@ -134,7 +134,7 @@ class ChatControllerTest {
     void richiedeUnUtenteAutenticatoPerEsportareDtoConIdentitaMittente() {
         when(authentication.isAuthenticated()).thenReturn(false);
         when(applicationFacade.ottieniChat(ID_RICHIESTA, authentication)).thenReturn(accesso);
-        when(applicationFacade.ottieniMessaggi(accesso)).thenReturn(List.of());
+        when(applicationFacade.ottieniMessaggi(accesso)).thenReturn(List.of(messaggio));
 
         ResponseStatusException errore = assertThrows(
             ResponseStatusException.class,
@@ -147,7 +147,7 @@ class ChatControllerTest {
     @Test
     void tcB15_1RifiutaIdentitaBeneficiarioNonDisponibile() {
         when(applicationFacade.ottieniChat(ID_RICHIESTA, null)).thenReturn(accesso);
-        when(applicationFacade.ottieniMessaggi(accesso)).thenReturn(List.of());
+        when(applicationFacade.ottieniMessaggi(accesso)).thenReturn(List.of(messaggio));
 
         ResponseStatusException errore = assertThrows(
             ResponseStatusException.class,
@@ -161,7 +161,7 @@ class ChatControllerTest {
     void rifiutaPrincipalNonDiDominio() {
         when(authentication.getPrincipal()).thenReturn("principal esterno");
         when(applicationFacade.ottieniChat(ID_RICHIESTA, authentication)).thenReturn(accesso);
-        when(applicationFacade.ottieniMessaggi(accesso)).thenReturn(List.of());
+        when(applicationFacade.ottieniMessaggi(accesso)).thenReturn(List.of(messaggio));
 
         ResponseStatusException errore = assertThrows(
             ResponseStatusException.class,
