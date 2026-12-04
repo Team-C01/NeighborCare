@@ -1,6 +1,7 @@
 package it.unisa.neighborcare.unit.gestione_servizi_esterni;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -129,9 +130,26 @@ class ExternalIATest {
 
     @Test
     void adapterRifiutaCampiObbligatoriMancantiONonTestuali() {
-        for (String contenuto : new String[] {
-            "{}",
-            """
+        when(externalClient.processAudio(any(AudioPayload.class)))
+            .thenReturn(new RawIAResponse("{}"));
+        ExternalIAAdapter adapter = new ExternalIAAdapter(
+            externalClient,
+            JsonMapper.builder().build()
+        );
+
+        DatiRichiestaDTO datiMancanti = adapter.inviaAudio(AUDIO_OGG_VALIDO);
+
+        assertNull(datiMancanti.tipologiaCommissione());
+        assertNull(datiMancanti.descrizione());
+        assertNull(datiMancanti.luogoRitiro());
+        assertNull(datiMancanti.luogoConsegna());
+        assertNull(datiMancanti.dataRitiro());
+        assertNull(datiMancanti.dataConsegna());
+        assertNull(datiMancanti.fasciaOrariaRitiro());
+        assertNull(datiMancanti.fasciaOrariaConsegna());
+
+        when(externalClient.processAudio(any(AudioPayload.class)))
+            .thenReturn(new RawIAResponse("""
                 {
                   "tipologiaCommissione": [],
                   "descrizione": "Ritiro di una spesa già preparata",
@@ -142,14 +160,16 @@ class ExternalIATest {
                   "fasciaOrariaRitiro": "10:00 - 11:00",
                   "fasciaOrariaConsegna": "11:00 - 12:00"
                 }
-                """
-        }) {
+                """));
+
+        DatiRichiestaDTO datiNonTestuali = adapter.inviaAudio(AUDIO_OGG_VALIDO);
+
+        assertNull(datiNonTestuali.tipologiaCommissione());
+        assertEquals("Ritiro di una spesa già preparata", datiNonTestuali.descrizione());
+
+        for (String contenuto : new String[] {"[]", "\"solo testo\""}) {
             when(externalClient.processAudio(any(AudioPayload.class)))
                 .thenReturn(new RawIAResponse(contenuto));
-            ExternalIAAdapter adapter = new ExternalIAAdapter(
-                externalClient,
-                JsonMapper.builder().build()
-            );
 
             assertThrows(
                 DatiIAInvalidiException.class,
