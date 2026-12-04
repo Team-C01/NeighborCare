@@ -121,6 +121,17 @@ async function cliccaPulsante(testo) {
   });
 }
 
+async function completaElaborazioneIA() {
+  const risultati = richiestaApi.elaboraRichiestaConIA.mock.results;
+  const chiamataIA = risultati[risultati.length - 1]?.value;
+  await act(async () => {
+    await Promise.resolve();
+    if (chiamataIA && typeof chiamataIA.then === 'function') {
+      await chiamataIA.then(() => undefined, () => undefined);
+    }
+  });
+}
+
 function configuraMicrofono(payloadAudio = 'audio', errorePermesso = null) {
   const traccia = { stop: vi.fn() };
   const flusso = { getTracks: () => [traccia] };
@@ -136,12 +147,16 @@ function configuraMicrofono(payloadAudio = 'audio', errorePermesso = null) {
     static isTypeSupported = vi.fn(() => true);
 
     mimeType = 'audio/webm';
+    state = 'inactive';
     ondataavailable;
     onstop;
 
-    start() {}
+    start() {
+      this.state = 'recording';
+    }
 
     stop() {
+      this.state = 'inactive';
       queueMicrotask(() => {
         this.ondataavailable?.({
           data: new Blob([payloadAudio], { type: this.mimeType }),
@@ -177,6 +192,7 @@ async function generaRiepilogo(dati, payloadAudio = 'audio') {
   await cliccaPulsante('Avvia registrazione');
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
   expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
 }
 
@@ -299,6 +315,7 @@ it('TC_B_14.2 non invia registrazioni vuote al servizio IA', async () => {
   await cliccaPulsante('Avvia registrazione');
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
 
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     'La registrazione è vuota.',
@@ -315,6 +332,7 @@ it('TC_B_14.4 offre il modulo manuale quando il servizio IA non è disponibile',
   await cliccaPulsante('Avvia registrazione');
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
 
   expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
@@ -333,6 +351,7 @@ it('TC_B_14.5 non mostra il riepilogo né salva quando la trascrizione fallisce'
   await cliccaPulsante('Avvia registrazione');
   microfono.avanzaTempo();
   await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
 
   expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
   expect(container.textContent).not.toContain('Riepilogo della richiesta vocale');
