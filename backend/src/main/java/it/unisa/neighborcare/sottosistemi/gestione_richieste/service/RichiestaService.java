@@ -177,6 +177,12 @@ public class RichiestaService {
         if (!Objects.equals(richiesta.getIdNeighbor(), utente.getIdUtente())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Dettagli disponibili solo al Neighbor assegnatario");
         }
+        if (richiesta.getStato() != StatoRichiesta.ACCETTATA
+            && richiesta.getStato() != StatoRichiesta.RITIRATA
+            && richiesta.getStato() != StatoRichiesta.CONSEGNATA
+            && richiesta.getStato() != StatoRichiesta.COMPLETATA) {
+            throw nonDisponibile();
+        }
         return RichiestaDettaglioCompletoDTO.daEntita(richiesta, beneficiarioDella(richiesta));
     }
 
@@ -188,7 +194,8 @@ public class RichiestaService {
         UtenteAutenticato utente = neighborAutenticato(authentication);
         Neighbor neighbor = ottieniNeighborVerificatoConLock(utente);
         Richiesta richiesta = richiestaPerComunita(idRichiesta, utente.getIdComunita());
-        if (Objects.equals(richiesta.getIdNeighbor(), utente.getIdUtente())) {
+        if (richiesta.getStato() == StatoRichiesta.ACCETTATA
+            && Objects.equals(richiesta.getIdNeighbor(), utente.getIdUtente())) {
             return RichiestaDettaglioCompletoDTO.daEntita(richiesta, beneficiarioDella(richiesta));
         }
         if (richiesta.getStato() != StatoRichiesta.IN_ATTESA || richiesta.getIdNeighbor() != null) {
@@ -196,7 +203,8 @@ public class RichiestaService {
         }
         if (!richiestaDAO.assegnaNeighbor(idRichiesta, utente.getIdUtente())) {
             Richiesta aggiornata = richiestaDAO.trovaPerId(idRichiesta).orElseThrow(this::nonDisponibile);
-            if (Objects.equals(aggiornata.getIdNeighbor(), utente.getIdUtente())) {
+            if (aggiornata.getStato() == StatoRichiesta.ACCETTATA
+                && Objects.equals(aggiornata.getIdNeighbor(), utente.getIdUtente())) {
                 return RichiestaDettaglioCompletoDTO.daEntita(aggiornata, beneficiarioDella(aggiornata));
             }
             throw nonDisponibile();
