@@ -178,8 +178,8 @@ function configuraMicrofono(payloadAudio = 'audio', errorePermesso = null) {
   });
   return {
     getUserMedia,
-    avanzaTempo() {
-      tempo += 18000;
+    avanzaTempo(millisecondi = 18000) {
+      tempo += millisecondi;
     },
   };
 }
@@ -395,13 +395,27 @@ it('TC_B_14.9 mostra il riepilogo IA e persiste solo dopo conferma esplicita', a
     stato: 'IN_ATTESA',
     messaggio: 'Richiesta REQ-23052027-0099 creata con successo',
   };
+  const microfono = configuraMicrofono();
+  richiestaApi.elaboraRichiestaConIA.mockResolvedValue(datiRichiestaIA());
   richiestaApi.creaRichiesta.mockResolvedValue(risultato);
-  await generaRiepilogo(datiRichiestaIA());
+  await renderDashboard();
+  await apriModuloDashboard();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo(22000);
+  await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
 
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledWith(expect.any(Blob), 22);
   expect(container.textContent).toContain('Riepilogo della richiesta vocale');
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
   await inviaModulo();
 
   expect(richiestaApi.creaRichiesta).toHaveBeenCalledOnce();
+  expect(richiestaApi.creaRichiesta).toHaveBeenCalledWith({
+    ...datiRichiestaIA(),
+    dataRitiro: '23/05/2099',
+    dataConsegna: '23/05/2099',
+  });
   expect(container.querySelector('[role="status"]')?.textContent).toBe(risultato.messaggio);
 });
