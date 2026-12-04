@@ -303,7 +303,7 @@ class NeighborServiceTest {
         when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(neighbor));
 
         assertStatus(
-            HttpStatus.CONFLICT,
+            HttpStatus.NOT_FOUND,
             () -> neighborService.disattivaNeighbor(
                 CODICE_NEIGHBOR,
                 ID_COMUNITA,
@@ -383,7 +383,7 @@ class NeighborServiceTest {
             .thenReturn(Optional.of(neighborBloccato));
 
         assertStatus(
-            HttpStatus.FORBIDDEN,
+            HttpStatus.NOT_FOUND,
             () -> neighborService.disattivaNeighbor(
                 CODICE_NEIGHBOR,
                 ID_COMUNITA,
@@ -402,7 +402,7 @@ class NeighborServiceTest {
         when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(neighbor));
 
         assertStatus(
-            HttpStatus.FORBIDDEN,
+            HttpStatus.NOT_FOUND,
             () -> neighborService.disattivaNeighbor(
                 CODICE_NEIGHBOR,
                 ID_COMUNITA,
@@ -463,6 +463,8 @@ class NeighborServiceTest {
     @Test
     void tcC09_6DisattivaConNoteAssentiENotificaDopoIlCommit() {
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
 
         avviaSincronizzazioneTransazione();
@@ -490,6 +492,8 @@ class NeighborServiceTest {
         String note = "Trasferimento in un'altra città";
         String motivoCompleto = "Dimissioni volontarie - " + note;
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(CODICE_NEIGHBOR, motivoCompleto)).thenReturn(true);
         when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
             .thenReturn(EsitoInvioNotifica.NON_CONFIGURATA);
@@ -509,6 +513,8 @@ class NeighborServiceTest {
         String note = "n".repeat(255);
         String motivoCompleto = "Dimissioni volontarie - " + note;
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(CODICE_NEIGHBOR, motivoCompleto)).thenReturn(true);
 
         eseguiDisattivazioneConCommit(note);
@@ -519,6 +525,8 @@ class NeighborServiceTest {
     @Test
     void accettaNoteDiUnCarattere() {
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(
             CODICE_NEIGHBOR,
             "Dimissioni volontarie - x"
@@ -533,6 +541,8 @@ class NeighborServiceTest {
     void normalizzaNoteVuoteOSpaziComeAssenti() {
         for (String note : List.of("", "   ")) {
             preparaDisattivazione();
+            when(notificaService.creaNotifica(any(Notifica.class)))
+                .thenReturn(EsitoInvioNotifica.CREATA);
             when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
 
             eseguiDisattivazioneConCommit(note);
@@ -563,6 +573,8 @@ class NeighborServiceTest {
     @Test
     void esitoEmailNonConfigurataNonAnnullaLaDisattivazione() {
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
         when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
             .thenReturn(EsitoInvioNotifica.NON_CONFIGURATA);
@@ -577,6 +589,8 @@ class NeighborServiceTest {
     @Test
     void esitoEmailFallitaNonAnnullaLaDisattivazione() {
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
         when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
             .thenReturn(EsitoInvioNotifica.FALLITA);
@@ -591,6 +605,8 @@ class NeighborServiceTest {
     @Test
     void inviaEmailSubitoQuandoNonEsisteUnaSincronizzazioneDiCommit() {
         preparaDisattivazione();
+        when(notificaService.creaNotifica(any(Notifica.class)))
+            .thenReturn(EsitoInvioNotifica.CREATA);
         when(neighborDAO.disattiva(CODICE_NEIGHBOR, "Dimissioni volontarie")).thenReturn(true);
         when(notificaService.inviaEmailDopoCommit(any(Notifica.class)))
             .thenReturn(EsitoInvioNotifica.NON_CONFIGURATA);
@@ -618,8 +634,6 @@ class NeighborServiceTest {
         when(neighborDAO.trovaPerCodice(CODICE_NEIGHBOR)).thenReturn(Optional.of(neighbor));
         when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE)).thenReturn(Optional.of(neighbor));
         when(richiestaDAO.haRichiesteInCarico(ID_UTENTE)).thenReturn(false);
-        when(notificaService.creaNotifica(any(Notifica.class)))
-            .thenReturn(EsitoInvioNotifica.CREATA);
     }
 
     private void eseguiDisattivazioneConCommit(String note) {

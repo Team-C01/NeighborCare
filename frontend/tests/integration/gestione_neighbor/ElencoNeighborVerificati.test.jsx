@@ -151,6 +151,22 @@ it('non invia la richiesta se manca il motivo di disattivazione', async () => {
   expect(disattivaNeighbor).not.toHaveBeenCalled();
 });
 
+it('espone tutte le causali approvate nel menu di disattivazione', async () => {
+  await renderElenco();
+  await selezionaNeighbor();
+
+  const opzioni = [...container.querySelectorAll('#motivo-disattivazione option')]
+    .map((opzione) => opzione.textContent);
+  expect(opzioni).toEqual([
+    'Seleziona un motivo',
+    'Dimissioni volontarie',
+    'Inattività prolungata',
+    'Violazione del regolamento',
+    "Trasferimento in un'altra comunità",
+    'Altro',
+  ]);
+});
+
 it('TC_C_09.6 disattiva il Neighbor con note assenti e lo rimuove dall’elenco', async () => {
   await renderElenco();
   await selezionaNeighbor();
