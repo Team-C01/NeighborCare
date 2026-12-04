@@ -3,6 +3,7 @@ import { inviaRichiestaApi } from '../../src/services/apiClient.js';
 import {
   accettaRichiesta,
   creaRichiesta,
+  elaboraRichiestaConIA,
   ottieniDettagliParziali,
   ottieniRichiesteDisponibili,
   ottieniRichiesteMie,
@@ -30,6 +31,30 @@ it('creaRichiesta invia i dati del modulo al servizio Richieste', () => {
     method: 'POST',
     body: dati,
   });
+});
+
+it('elaboraRichiestaConIA invia audio e durata nel multipart approvato', async () => {
+  const audio = new Blob(['audio sintetico'], { type: 'audio/webm' });
+
+  await elaboraRichiestaConIA(audio, 18);
+
+  expect(inviaRichiestaApi).toHaveBeenCalledOnce();
+  const [percorso, richiesta] = inviaRichiestaApi.mock.calls[0];
+  expect(percorso).toBe('/richieste/ia');
+  expect(richiesta.method).toBe('POST');
+  expect(richiesta.body).toBeInstanceOf(FormData);
+  expect(richiesta.body.get('durataSecondi')).toBe('18');
+  expect(richiesta.body.get('audio')).toBeInstanceOf(Blob);
+  expect(richiesta.body.get('audio').type).toBe('audio/webm');
+});
+
+it('elaboraRichiestaConIA propaga il feedback di errore del client API', async () => {
+  const errore = new TypeError('service unavailable');
+  inviaRichiestaApi.mockRejectedValueOnce(errore);
+
+  await expect(
+    elaboraRichiestaConIA(new Blob(['audio sintetico'], { type: 'audio/webm' }), 18),
+  ).rejects.toBe(errore);
 });
 
 it('ottieniRichiesteMie consulta solo le richieste del beneficiario', () => {

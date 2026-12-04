@@ -324,6 +324,70 @@ it('TC_B_14.2 non invia registrazioni vuote al servizio IA', async () => {
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
 });
 
+it('accetta la durata massima di 120 secondi', async () => {
+  const microfono = configuraMicrofono();
+  richiestaApi.elaboraRichiestaConIA.mockResolvedValue(datiRichiestaIA());
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo(120000);
+  await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
+
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledWith(expect.any(Blob), 120);
+  expect(container.textContent).toContain('Riepilogo della richiesta vocale');
+});
+
+it('rifiuta durate superiori a 120 secondi senza inviare audio', async () => {
+  const microfono = configuraMicrofono();
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo(121000);
+  await cliccaPulsante('Ferma e continua');
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'supera i 120 secondi',
+  );
+  expect(richiestaApi.elaboraRichiestaConIA).not.toHaveBeenCalled();
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('consente di ripetere la registrazione dopo un errore IA', async () => {
+  const microfono = configuraMicrofono();
+  richiestaApi.elaboraRichiestaConIA
+    .mockRejectedValueOnce(new TypeError('service unavailable'))
+    .mockResolvedValueOnce(datiRichiestaIA());
+  await renderForm();
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo();
+  await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+
+  await cliccaPulsante('Avvia registrazione');
+  microfono.avanzaTempo();
+  await cliccaPulsante('Ferma e continua');
+  await completaElaborazioneIA();
+
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledTimes(2);
+  expect(container.textContent).toContain('Riepilogo della richiesta vocale');
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('annulla il flusso vocale senza riepilogo o persistenza', async () => {
+  const onAnnulla = vi.fn();
+  await renderForm({ onAnnulla });
+  await cliccaPulsante('Inserisci con la voce');
+  await cliccaPulsante('Annulla');
+
+  expect(onAnnulla).toHaveBeenCalledOnce();
+  expect(richiestaApi.elaboraRichiestaConIA).not.toHaveBeenCalled();
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+  expect(container.textContent).not.toContain('Riepilogo della richiesta vocale');
+});
+
 it('TC_B_14.4 offre il modulo manuale quando il servizio IA non è disponibile', async () => {
   const microfono = configuraMicrofono();
   richiestaApi.elaboraRichiestaConIA.mockRejectedValue(new TypeError('service unavailable'));

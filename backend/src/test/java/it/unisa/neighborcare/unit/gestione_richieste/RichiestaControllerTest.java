@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -31,6 +32,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
@@ -276,7 +278,7 @@ class RichiestaControllerTest {
         );
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
 
-        for (String durata : List.of("0", "121", "135")) {
+        for (String durata : List.of("-1", "0", "121", "135")) {
             mockMvc.perform(multipart("/api/richieste/ia")
                     .file(audio)
                     .param("durataSecondi", durata)
@@ -286,6 +288,47 @@ class RichiestaControllerTest {
 
         verify(richiestaService, never()).anteprimaRichiestaConIA(any(byte[].class), any());
         verify(richiestaService, never()).creaRichiesta(any(DatiRichiestaDTO.class), any());
+    }
+
+    @Test
+    void accettaTuttiIFomatiAudioApprovatiSenzaPersistenza() throws Exception {
+        DatiRichiestaDTO anteprima = new DatiRichiestaDTO(
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            "23/05/2027",
+            "23/05/2027",
+            "10:00 - 11:00",
+            "11:00 - 12:00"
+        );
+        when(richiestaService.anteprimaRichiestaConIA(any(byte[].class), same(authentication)))
+            .thenReturn(anteprima);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+
+        for (String formato : List.of(
+            "audio/webm",
+            "audio/ogg",
+            "audio/wav",
+            "audio/mp4",
+            "audio/mpeg"
+        )) {
+            MockMultipartFile audio = new MockMultipartFile(
+                "audio",
+                "richiesta",
+                formato,
+                new byte[] {1, 2, 3}
+            );
+            mockMvc.perform(multipart("/api/richieste/ia")
+                    .file(audio)
+                    .param("durataSecondi", "18")
+                    .principal(authentication))
+                .andExpect(status().isOk());
+        }
+
+        verify(richiestaService, org.mockito.Mockito.times(5))
+            .anteprimaRichiestaConIA(any(byte[].class), same(authentication));
+        verify(richiestaService, never()).creaRichiesta(any(DatiRichiestaDTO.class), same(authentication));
     }
 
     @Test
@@ -316,6 +359,57 @@ class RichiestaControllerTest {
             .andExpect(status().isBadRequest());
 
         verify(richiestaService, never()).anteprimaRichiestaConIA(any(byte[].class), any());
+    }
+
+    @Test
+    void rifiutaDurataAudioAssenteONonNumericaPrimaDiInvocareIlServizio() throws Exception {
+        MockMultipartFile audio = new MockMultipartFile(
+            "audio",
+            "richiesta.webm",
+            "audio/webm",
+            new byte[] {1, 2, 3}
+        );
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(audio)
+                .principal(authentication))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(audio)
+                .param("durataSecondi", "non-numerica")
+                .principal(authentication))
+            .andExpect(status().isBadRequest());
+
+        verify(richiestaService, never()).anteprimaRichiestaConIA(any(byte[].class), any());
+    }
+
+    @Test
+    void mappaGliEsitiDiValidazioneEAIndisponibilitaDelServizioIA() throws Exception {
+        MockMultipartFile audio = new MockMultipartFile(
+            "audio",
+            "richiesta.webm",
+            "audio/webm",
+            new byte[] {1, 2, 3}
+        );
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(richiestaController).build();
+        when(richiestaService.anteprimaRichiestaConIA(any(byte[].class), same(authentication)))
+            .thenThrow(new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY));
+
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(audio)
+                .param("durataSecondi", "18")
+                .principal(authentication))
+            .andExpect(status().isUnprocessableEntity());
+
+        doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
+            .when(richiestaService)
+            .anteprimaRichiestaConIA(any(byte[].class), same(authentication));
+        mockMvc.perform(multipart("/api/richieste/ia")
+                .file(audio)
+                .param("durataSecondi", "18")
+                .principal(authentication))
+            .andExpect(status().isServiceUnavailable());
     }
 
     @Test

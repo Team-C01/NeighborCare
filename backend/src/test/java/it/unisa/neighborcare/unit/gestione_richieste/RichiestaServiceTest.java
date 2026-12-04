@@ -43,6 +43,7 @@ import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAService;
+import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAServiceNonDisponibileException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
@@ -196,6 +197,22 @@ class RichiestaServiceTest {
         );
 
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, exception.getStatusCode());
+        verify(richiestaDAO, never()).crea(any(Richiesta.class));
+        verify(richiestaDAO, never()).prossimoIdRichiesta();
+        verify(notificaService, never()).creaNotifica(any());
+    }
+
+    @Test
+    void gestisceIndisponibilitaIACome503SenzaPersistenza() {
+        byte[] audio = {1, 2, 3};
+        when(iaService.inviaAudio(audio)).thenThrow(new IAServiceNonDisponibileException());
+
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class,
+            () -> richiestaService.anteprimaRichiestaConIA(audio, authentication)
+        );
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatusCode());
         verify(richiestaDAO, never()).crea(any(Richiesta.class));
         verify(richiestaDAO, never()).prossimoIdRichiesta();
         verify(notificaService, never()).creaNotifica(any());
