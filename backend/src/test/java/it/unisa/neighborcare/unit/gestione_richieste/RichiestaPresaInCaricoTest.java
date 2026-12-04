@@ -67,11 +67,12 @@ class RichiestaPresaInCaricoTest {
     @BeforeEach
     void configuraFixtureSintetiche() {
         richiestaService = new RichiestaService(
-            richiestaDAO,
-            beneficiarioDAO,
-            neighborDAO,
-            notificaService
+                richiestaDAO,
+                beneficiarioDAO,
+                neighborDAO,
+                notificaService
         );
+
         autenticazioneNeighbor = autenticazioneNeighbor(ID_NEIGHBOR);
 
         neighbor = new Neighbor();
@@ -80,8 +81,9 @@ class RichiestaPresaInCaricoTest {
         neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
         neighbor.setNome("NomeNeighbor");
         neighbor.setCognome("Sintetico");
+
         lenient().when(neighborDAO.trovaPerIdUtente(ID_NEIGHBOR))
-            .thenReturn(Optional.of(neighbor));
+                .thenReturn(Optional.of(neighbor));
 
         richiesta = new Richiesta();
         richiesta.setIdRichiesta(ID_RICHIESTA);
@@ -93,15 +95,12 @@ class RichiestaPresaInCaricoTest {
         richiesta.setIdComunita(ID_COMUNITA);
         richiesta.setIdBeneficiario(ID_BENEFICIARIO);
         richiesta.setStato(StatoRichiesta.IN_ATTESA);
-        when(richiestaDAO.trovaPerId(ID_RICHIESTA)).thenReturn(Optional.of(richiesta));
 
         beneficiario = new Beneficiario();
         beneficiario.setIdUtente(ID_BENEFICIARIO);
         beneficiario.setIdComunita(richiesta.getIdComunita());
         beneficiario.setNome("Ada");
         beneficiario.setCognome("Rossi");
-        lenient().when(beneficiarioDAO.trovaPerIdUtente(ID_BENEFICIARIO))
-            .thenReturn(Optional.of(beneficiario));
     }
 
     @Test
@@ -117,44 +116,84 @@ class RichiestaPresaInCaricoTest {
 
     @Test
     void accettazioneRiuscitaAssegnaRichiestaERichiedeNotificaConOracoloApprovato() {
-        when(richiestaDAO.assegnaNeighbor(ID_RICHIESTA, ID_NEIGHBOR)).thenAnswer(invocazione -> {
-            richiesta.setIdNeighbor(ID_NEIGHBOR);
-            richiesta.setStato(StatoRichiesta.ACCETTATA);
-            return true;
-        });
+
+        when(richiestaDAO.trovaPerId(ID_RICHIESTA))
+                .thenReturn(Optional.of(richiesta));
+
+        when(richiestaDAO.assegnaNeighbor(ID_RICHIESTA, ID_NEIGHBOR))
+                .thenAnswer(invocazione -> {
+                    richiesta.setIdNeighbor(ID_NEIGHBOR);
+                    richiesta.setStato(StatoRichiesta.ACCETTATA);
+                    return true;
+                });
+
+        when(beneficiarioDAO.trovaPerIdUtente(ID_BENEFICIARIO))
+                .thenReturn(Optional.of(beneficiario));
+
         when(notificaService.creaNotifica(any(Notifica.class)))
-            .thenReturn(EsitoInvioNotifica.CREATA);
+                .thenReturn(EsitoInvioNotifica.CREATA);
 
         RichiestaDettaglioCompletoDTO dettagli =
-            richiestaService.accettaRichiesta(ID_RICHIESTA, autenticazioneNeighbor);
+                richiestaService.accettaRichiesta(
+                        ID_RICHIESTA,
+                        autenticazioneNeighbor
+                );
 
         assertEquals("Via Roma 123, Salerno", dettagli.luogoRitiro());
         assertEquals("Via Verdi 456, Salerno", dettagli.luogoConsegna());
         assertEquals("Ada", dettagli.nomeBeneficiario());
         assertEquals("Rossi", dettagli.cognomeBeneficiario());
-        ArgumentCaptor<Notifica> notifica = ArgumentCaptor.forClass(Notifica.class);
+
+        ArgumentCaptor<Notifica> notifica =
+                ArgumentCaptor.forClass(Notifica.class);
+
         verify(notificaService).creaNotifica(notifica.capture());
-        assertEquals(TipoNotifica.RICHIESTA_ACCETTATA, notifica.getValue().getTipoNotifica());
-        assertEquals(ID_BENEFICIARIO, notifica.getValue().getIdDestinatario());
-        assertEquals("Richiesta accettata da NomeNeighbor", notifica.getValue().getTitolo());
-        assertEquals("La tua richiesta è stata accettata", notifica.getValue().getTesto());
+
+        assertEquals(
+                TipoNotifica.RICHIESTA_ACCETTATA,
+                notifica.getValue().getTipoNotifica()
+        );
+
+        assertEquals(
+                ID_BENEFICIARIO,
+                notifica.getValue().getIdDestinatario()
+        );
+
+        assertEquals(
+                "Richiesta accettata da NomeNeighbor",
+                notifica.getValue().getTitolo()
+        );
+
+        assertEquals(
+                "La tua richiesta è stata accettata",
+                notifica.getValue().getTesto()
+        );
+
         assertEquals(StatoRichiesta.ACCETTATA, richiesta.getStato());
         assertEquals(ID_NEIGHBOR, richiesta.getIdNeighbor());
     }
 
     @Test
     void TC_NB_06_2_bloccaIlNeighborNonPiuVerificatoSenzaAssegnazioneONotifica() {
+
         neighbor.setStatoNeighbor(StatoNeighbor.IN_ATTESA_DI_VERIFICA);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-            () -> richiestaService.accettaRichiesta(ID_RICHIESTA, autenticazioneNeighbor)
+                () -> richiestaService.accettaRichiesta(
+                        ID_RICHIESTA,
+                        autenticazioneNeighbor
+                )
         );
 
         assertEquals(403, exception.getStatusCode().value());
 
-        verify(richiestaDAO, never()).assegnaNeighbor(any(), any());
-        verify(notificaService, never()).creaNotifica(any(Notifica.class));
+        verify(richiestaDAO, never())
+                .assegnaNeighbor(any(), any());
+
+        verify(notificaService, never())
+                .creaNotifica(any(Notifica.class));
+
         assertEquals(StatoRichiesta.IN_ATTESA, richiesta.getStato());
         assertNull(richiesta.getIdNeighbor());
     }
@@ -175,17 +214,25 @@ class RichiestaPresaInCaricoTest {
 
     @Test
     void negaDettagliCompletiAlNeighborCheNonHaAccettatoLaRichiesta() {
+
         richiesta.setStato(StatoRichiesta.ACCETTATA);
         richiesta.setIdNeighbor(ID_NEIGHBOR + 1);
 
+        when(richiestaDAO.trovaPerId(ID_RICHIESTA))
+                .thenReturn(Optional.of(richiesta));
+
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-            () -> richiestaService.ottieniDettagliCompleti(ID_RICHIESTA, autenticazioneNeighbor)
+                () -> richiestaService.ottieniDettagliCompleti(
+                        ID_RICHIESTA,
+                        autenticazioneNeighbor
+                )
         );
 
         assertEquals(403, exception.getStatusCode().value());
 
-        verify(beneficiarioDAO, never()).trovaPerIdUtente(ID_BENEFICIARIO);
+        verify(beneficiarioDAO, never())
+                .trovaPerIdUtente(ID_BENEFICIARIO);
     }
 
     private static Authentication autenticazioneNeighbor(int idUtente) {
