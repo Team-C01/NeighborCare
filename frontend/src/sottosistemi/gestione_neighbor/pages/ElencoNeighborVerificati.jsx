@@ -219,6 +219,10 @@ function ElencoNeighborVerificati() {
                   >
                     <option value="">Seleziona un motivo</option>
                     <option value="DIMISSIONI_VOLONTARIE">Dimissioni volontarie</option>
+                    <option value="INATTIVITA_PROLUNGATA">Inattività prolungata</option>
+                    <option value="VIOLAZIONE_DEL_REGOLAMENTO">Violazione del regolamento</option>
+                    <option value="TRASFERIMENTO_ALTRA_COMUNITA">Trasferimento in un'altra comunità</option>
+                    <option value="ALTRO">Altro</option>
                   </select>
 
                   <label htmlFor="note-disattivazione">Note / Dettagli motivazione (facoltative)</label>

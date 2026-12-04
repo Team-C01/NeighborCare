@@ -154,15 +154,16 @@ public class NeighborService {
             throw new IllegalStateException("Impossibile creare la notifica di disattivazione");
         }
 
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            throw new IllegalStateException("Transazione non disponibile per l'invio della notifica");
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notificaService.inviaEmailDopoCommit(notifica);
+                }
+            });
+        } else {
+            notificaService.inviaEmailDopoCommit(notifica);
         }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                notificaService.inviaEmailDopoCommit(notifica);
-            }
-        });
     }
 
     private Neighbor ottieniNeighborPerTransizione(String codiceNeighbor, Integer idComunita) {
