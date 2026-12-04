@@ -84,6 +84,8 @@ class RichiestaPresaInCaricoTest {
 
         lenient().when(neighborDAO.trovaPerIdUtente(ID_NEIGHBOR))
                 .thenReturn(Optional.of(neighbor));
+        lenient().when(neighborDAO.trovaPerIdUtenteConLock(ID_NEIGHBOR))
+                .thenReturn(Optional.of(neighbor));
 
         richiesta = new Richiesta();
         richiesta.setIdRichiesta(ID_RICHIESTA);

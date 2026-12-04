@@ -26,12 +26,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
+import it.unisa.neighborcare.model.dao.NeighborDAO;
 import it.unisa.neighborcare.model.dao.RichiestaDAO;
 import it.unisa.neighborcare.model.entity.Beneficiario;
+import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.model.entity.Richiesta;
+import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
+import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
@@ -49,12 +54,23 @@ class RichiestaServiceTest {
     @Mock
     private BeneficiarioDAO beneficiarioDAO;
 
+    @Mock
+    private NeighborDAO neighborDAO;
+
+    @Mock
+    private NotificaService notificaService;
+
     private RichiestaService richiestaService;
     private Authentication authentication;
 
     @BeforeEach
     void configuraServizioEBeneficiarioAutenticato() {
-        richiestaService = new RichiestaService(richiestaDAO, beneficiarioDAO);
+        richiestaService = new RichiestaService(
+            richiestaDAO,
+            beneficiarioDAO,
+            neighborDAO,
+            notificaService
+        );
         authentication = autenticazionePerRuolo("BENEFICIARIO");
         Beneficiario beneficiario = new Beneficiario();
         beneficiario.setIdUtente(ID_UTENTE);
@@ -64,10 +80,11 @@ class RichiestaServiceTest {
 
     @Test
     void rifiutaBeneficiarioPerRichiesteInAttesaDellaComunita() {
-        assertThrows(
-            SecurityException.class,
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class,
             () -> richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication)
         );
+        assertEquals(403, exception.getStatusCode().value());
         verify(richiestaDAO, never()).trovaInAttesaPerComunita(any());
     }
 
@@ -213,6 +230,11 @@ class RichiestaServiceTest {
         richiesta.setStato(StatoRichiesta.IN_ATTESA);
         when(richiestaDAO.trovaInAttesaPerComunita(ID_COMUNITA)).thenReturn(List.of(richiesta));
         Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(ID_UTENTE);
+        neighbor.setIdComunita(ID_COMUNITA);
+        neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
+        when(neighborDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(neighbor));
 
         assertEquals(
             List.of(richiesta),

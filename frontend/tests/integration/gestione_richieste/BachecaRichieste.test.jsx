@@ -125,7 +125,7 @@ it('TC_NB_06.3: non apre la bacheca se la geolocalizzazione è negata', async ()
   await abilitaPosizione(app);
 
   expect(app.querySelector('[role="alert"]')?.textContent).toContain(
-    'Abilita la geolocalizzazione',
+    'Autorizzazione alla geolocalizzazione negata. Consenti l’accesso alla posizione e riprova.',
   );
   expect(richiestaService.ottieniRichiesteDisponibili).not.toHaveBeenCalled();
 });
