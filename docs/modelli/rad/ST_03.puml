@@ -15,7 +15,7 @@ InAttesa --> Rifiutato : rigettaNeighbor()\n[MotivazioneValida]\n/notificaRifiut
 
 Rifiutato --> InAttesa : aggiornaDatiRegistrazione()\n[nuoviDati]\n/segnalaAggiornamento()
 
-Verificato --> Disattivato : disattivaAccount()\n[motivazioneValida &&\nNessunaConsegna]\n/segnalaDisattivazione()
+Verificato --> Disattivato : disattivaAccount()\n[motivazioneValida &&\nNessunaConsegnaConStatoACCETTATAoRITIRATA]\n/segnalaDisattivazione()
 
 Disattivato --> [*]
 Rifiutato --> [*]

@@ -9,7 +9,7 @@
 | Descrizione | Il Coordinatore disattiva l’account di un Neighbor con una specifica motivazione.|
 | Attore principale | Coordinatore <br/>**Interesse**: mantenere elevata la qualità e la sicurezza della rete, allontanando gli utenti non più disponibili.|
 | Attori secondari | Neighbor <br/>**Interesse**: ricevere una motivazione chiara riguardo alla sospensione del proprio account.|
-| Entry condition | Il Coordinatore è loggato **AND**<br/> si trova nella pagina dedicata alla visualizzazione dei Neighbor “Verificati” **AND**<br/> lo stato del Neighbor da disabilitare deve essere “Verificato” **AND**<br/> il Neighbor non deve essere impegnato nel completamento di una richiesta presa in carico.|
+| Entry condition | Il Coordinatore è loggato **AND**<br/> si trova nella pagina dedicata alla visualizzazione dei Neighbor “Verificati” **AND**<br/> lo stato del Neighbor da disabilitare deve essere “Verificato” **AND**<br/> il Neighbor non deve essere impegnato nel completamento di una richiesta "ACCETTATA" o "RITIRATA".|
 | Exit condition on success | L’account del Neighbor è disattivato **AND**<br/> il volontario riceve una comunicazione con la motivazione.|
 | Exit condition on failure | Il sistema non riesce a disattivare l’account e/o a inviare la notifica.|
 | Extension point | Nessuno.|
