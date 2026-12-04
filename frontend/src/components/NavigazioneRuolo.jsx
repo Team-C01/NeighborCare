@@ -5,6 +5,11 @@ function NavigazioneRuolo({ ruolo }) {
         <li>
           <a href="#contenuto-principale" aria-current="page">Dashboard</a>
         </li>
+        {ruolo === 'Neighbor' && (
+          <li>
+            <a href="#bacheca-richieste">Bacheca richieste</a>
+          </li>
+        )}
       </ul>
     </nav>
   );

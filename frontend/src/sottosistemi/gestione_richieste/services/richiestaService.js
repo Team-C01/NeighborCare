@@ -7,3 +7,17 @@ export function creaRichiesta(dati) {
 export function ottieniRichiesteMie() {
   return inviaRichiestaApi('/richieste/mie');
 }
+
+export function ottieniRichiesteDisponibili() {
+  return inviaRichiestaApi('/richieste/comunita');
+}
+
+export function ottieniDettagliParziali(idRichiesta) {
+  return inviaRichiestaApi(`/richieste/${encodeURIComponent(idRichiesta)}/dettagli`);
+}
+
+export function accettaRichiesta(idRichiesta) {
+  return inviaRichiestaApi(`/richieste/${encodeURIComponent(idRichiesta)}/accetta`, {
+    method: 'POST',
+  });
+}

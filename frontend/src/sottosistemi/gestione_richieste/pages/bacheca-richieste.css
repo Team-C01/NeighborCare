@@ -1,0 +1,96 @@
+.bacheca-richieste {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.bacheca-richieste h1 {
+  max-width: none;
+  margin: 0.75rem 0 1.25rem;
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.bacheca-richieste h2 {
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
+.bacheca-posizione,
+.bacheca-dettaglio {
+  margin-top: 1rem;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid #66776f;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.bacheca-elenco {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bacheca-elenco li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #66776f;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.bacheca-elenco li > div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.bacheca-dettaglio dl {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bacheca-dettaglio dl > div {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.75fr) minmax(0, 1.25fr);
+  gap: 0.5rem;
+}
+
+.bacheca-dettaglio dt {
+  font-weight: 700;
+}
+
+.bacheca-dettaglio dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bacheca-azioni {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.bacheca-messaggio {
+  padding: 0.75rem;
+  border: 1px solid #245f45;
+  border-radius: 0.5rem;
+  color: #174630;
+  background: #e7f0e9;
+  font-weight: 700;
+}
+
+@media (max-width: 40rem) {
+  .bacheca-dettaglio dl > div {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+}

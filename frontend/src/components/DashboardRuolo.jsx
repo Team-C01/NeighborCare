@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import NavigazioneRuolo from './NavigazioneRuolo.jsx';
+import BachecaRichieste from '../sottosistemi/gestione_richieste/pages/BachecaRichieste.jsx';
 import NuovaRichiesta from '../sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx';
 import { ottieniRichiesteMie } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
 import ElencoNeighborInAttesa from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx';
@@ -131,13 +132,17 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
               onCreata={richiestaCreata}
             />
           )}
-          {identita.ruolo !== 'BENEFICIARIO' && (
-          <section aria-labelledby="titolo-dashboard">
-            <p className="etichetta">{dettaglioRuolo.nome}</p>
-            <h1 id="titolo-dashboard">{dettaglioRuolo.titolo}</h1>
-            <p>{dettaglioRuolo.descrizione}</p>
-            {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
-          </section>
+          {identita.ruolo === 'NEIGHBOR' && errore && (
+            <p className="messaggio-errore" role="alert">{errore}</p>
+          )}
+          {identita.ruolo === 'NEIGHBOR' && <BachecaRichieste />}
+          {identita.ruolo === 'COORDINATORE' && (
+            <section aria-labelledby="titolo-dashboard">
+              <p className="etichetta">{dettaglioRuolo.nome}</p>
+              <h1 id="titolo-dashboard">{dettaglioRuolo.titolo}</h1>
+              <p>{dettaglioRuolo.descrizione}</p>
+              {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
+            </section>
           )}
           {identita.ruolo === 'COORDINATORE' && <ElencoNeighborInAttesa />}
         </main>

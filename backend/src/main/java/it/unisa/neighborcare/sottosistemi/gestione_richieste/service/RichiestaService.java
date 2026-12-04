@@ -7,17 +7,31 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
+import it.unisa.neighborcare.model.dao.NeighborDAO;
 import it.unisa.neighborcare.model.dao.RichiestaDAO;
+import it.unisa.neighborcare.model.entity.Beneficiario;
+import it.unisa.neighborcare.model.entity.Neighbor;
+import it.unisa.neighborcare.model.entity.Notifica;
 import it.unisa.neighborcare.model.entity.Richiesta;
+import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
+import it.unisa.neighborcare.model.entity.TipoNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioCompletoDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioParzialeDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.RuoloUtente;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
 
@@ -33,6 +47,8 @@ public class RichiestaService {
 
     private final RichiestaDAO richiestaDAO;
     private final BeneficiarioDAO beneficiarioDAO;
+    private final NeighborDAO neighborDAO;
+    private final NotificaService notificaService;
     private final Clock clock;
     private final ValidatoreCampo obbligatorio = creaValidatore(new CampoObbligatorioStrategy());
     private final ValidatoreCampo descrizione = creaValidatore(new DescrizioneValidationStrategy());
@@ -41,13 +57,34 @@ public class RichiestaService {
     private final ValidatoreCampo fasciaOraria = creaValidatore(new FasciaOrariaValidationStrategy());
 
     @Autowired
-    public RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO) {
-        this(richiestaDAO, beneficiarioDAO, Clock.systemDefaultZone());
+    public RichiestaService(
+        RichiestaDAO richiestaDAO,
+        BeneficiarioDAO beneficiarioDAO,
+        NeighborDAO neighborDAO,
+        NotificaService notificaService
+    ) {
+        this(richiestaDAO, beneficiarioDAO, neighborDAO, notificaService, Clock.systemDefaultZone());
     }
 
     RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO, Clock clock) {
+        this(richiestaDAO, beneficiarioDAO, null, null, clock);
+    }
+
+    public RichiestaService(RichiestaDAO richiestaDAO, BeneficiarioDAO beneficiarioDAO) {
+        this(richiestaDAO, beneficiarioDAO, null, null, Clock.systemDefaultZone());
+    }
+
+    private RichiestaService(
+        RichiestaDAO richiestaDAO,
+        BeneficiarioDAO beneficiarioDAO,
+        NeighborDAO neighborDAO,
+        NotificaService notificaService,
+        Clock clock
+    ) {
         this.richiestaDAO = richiestaDAO;
         this.beneficiarioDAO = beneficiarioDAO;
+        this.neighborDAO = neighborDAO;
+        this.notificaService = notificaService;
         this.clock = clock;
     }
 
@@ -117,6 +154,111 @@ public class RichiestaService {
             throw new SecurityException("Ruolo non autorizzato");
         }
         return richiestaDAO.trovaInAttesaPerComunita(utente.getIdComunita());
+    }
+
+    @Transactional(readOnly = true)
+    public RichiestaDettaglioParzialeDTO ottieniDettagliParziali(
+        Integer idRichiesta,
+        Authentication authentication
+    ) {
+        UtenteAutenticato utente = neighborAutenticato(authentication);
+        ottieniNeighborVerificato(utente);
+        Richiesta richiesta = richiestaPerComunita(idRichiesta, utente.getIdComunita());
+        if (richiesta.getStato() != StatoRichiesta.IN_ATTESA || richiesta.getIdNeighbor() != null) {
+            throw nonDisponibile();
+        }
+        return RichiestaDettaglioParzialeDTO.daEntita(richiesta);
+    }
+
+    @Transactional(readOnly = true)
+    public RichiestaDettaglioCompletoDTO ottieniDettagliCompleti(
+        Integer idRichiesta,
+        Authentication authentication
+    ) {
+        UtenteAutenticato utente = neighborAutenticato(authentication);
+        ottieniNeighborVerificato(utente);
+        Richiesta richiesta = richiestaPerComunita(idRichiesta, utente.getIdComunita());
+        if (!Objects.equals(richiesta.getIdNeighbor(), utente.getIdUtente())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Dettagli disponibili solo al Neighbor assegnatario");
+        }
+        return RichiestaDettaglioCompletoDTO.daEntita(richiesta, beneficiarioDella(richiesta));
+    }
+
+    @Transactional
+    public RichiestaDettaglioCompletoDTO accettaRichiesta(
+        Integer idRichiesta,
+        Authentication authentication
+    ) {
+        UtenteAutenticato utente = neighborAutenticato(authentication);
+        Neighbor neighbor = ottieniNeighborVerificato(utente);
+        Richiesta richiesta = richiestaPerComunita(idRichiesta, utente.getIdComunita());
+        if (Objects.equals(richiesta.getIdNeighbor(), utente.getIdUtente())) {
+            return RichiestaDettaglioCompletoDTO.daEntita(richiesta, beneficiarioDella(richiesta));
+        }
+        if (richiesta.getStato() != StatoRichiesta.IN_ATTESA || richiesta.getIdNeighbor() != null) {
+            throw nonDisponibile();
+        }
+        if (!richiestaDAO.assegnaNeighbor(idRichiesta, utente.getIdUtente())) {
+            Richiesta aggiornata = richiestaDAO.trovaPerId(idRichiesta).orElseThrow(this::nonDisponibile);
+            if (Objects.equals(aggiornata.getIdNeighbor(), utente.getIdUtente())) {
+                return RichiestaDettaglioCompletoDTO.daEntita(aggiornata, beneficiarioDella(aggiornata));
+            }
+            throw nonDisponibile();
+        }
+
+        Beneficiario beneficiario = beneficiarioDella(richiesta);
+        Notifica notifica = new Notifica();
+        notifica.setTitolo("Richiesta accettata da " + neighbor.getNome());
+        notifica.setTesto("La tua richiesta è stata accettata");
+        notifica.setTipoNotifica(TipoNotifica.RICHIESTA_ACCETTATA);
+        notifica.setIdDestinatario(beneficiario.getIdUtente());
+        if (notificaService.creaNotifica(notifica) != EsitoInvioNotifica.CREATA) {
+            throw new IllegalStateException("Impossibile creare la notifica di accettazione");
+        }
+
+        richiesta.setStato(StatoRichiesta.ACCETTATA);
+        richiesta.setIdNeighbor(utente.getIdUtente());
+        return RichiestaDettaglioCompletoDTO.daEntita(richiesta, beneficiario);
+    }
+
+    private Beneficiario beneficiarioDella(Richiesta richiesta) {
+        return beneficiarioDAO.trovaPerIdUtente(richiesta.getIdBeneficiario())
+            .filter(elemento -> Objects.equals(elemento.getIdComunita(), richiesta.getIdComunita()))
+            .orElseThrow(() -> new IllegalStateException("Beneficiario della richiesta non trovato"));
+    }
+
+    private Richiesta richiestaPerComunita(Integer idRichiesta, Integer idComunita) {
+        if (idRichiesta == null || idRichiesta <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Richiesta non selezionata");
+        }
+        Richiesta richiesta = richiestaDAO.trovaPerId(idRichiesta)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Richiesta non trovata"));
+        if (!Objects.equals(richiesta.getIdComunita(), idComunita)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Richiesta non trovata");
+        }
+        return richiesta;
+    }
+
+    private Neighbor ottieniNeighborVerificato(UtenteAutenticato utente) {
+        if (neighborDAO == null) {
+            throw new IllegalStateException("Verifica Neighbor non disponibile");
+        }
+        return neighborDAO.trovaPerIdUtente(utente.getIdUtente())
+            .filter(neighbor -> neighbor.getStatoNeighbor() == StatoNeighbor.VERIFICATO
+                && Objects.equals(neighbor.getIdComunita(), utente.getIdComunita()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Neighbor non verificato"));
+    }
+
+    private UtenteAutenticato neighborAutenticato(Authentication authentication) {
+        UtenteAutenticato utente = utenteAutenticato(authentication);
+        if (utente == null || !RuoloUtente.NEIGHBOR.equals(utente.getRuolo())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un Neighbor può accedere alla richiesta");
+        }
+        return utente;
+    }
+
+    private ResponseStatusException nonDisponibile() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "La richiesta non è più disponibile");
     }
 
     private void valida(DatiRichiestaDTO dati) {
