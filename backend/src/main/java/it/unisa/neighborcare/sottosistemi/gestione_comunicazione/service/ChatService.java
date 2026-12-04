@@ -3,6 +3,7 @@ package it.unisa.neighborcare.sottosistemi.gestione_comunicazione.service;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -65,7 +66,8 @@ public class ChatService {
         if (!STATI_OPERATIVI.contains(richiesta.getStato())) {
             throw nonDisponibile();
         }
-        return creaChat(richiesta);
+        return chatDAO.trovaPerRichiesta(idRichiesta)
+            .orElseGet(() -> creaChat(richiesta));
     }
 
     @Transactional(readOnly = true)
@@ -84,8 +86,13 @@ public class ChatService {
     private Chat creaChat(Richiesta richiesta) {
         Chat chat = new Chat();
         chat.setIdRichiesta(richiesta.getIdRichiesta());
-        chatDAO.crea(chat);
-        return chat;
+        try {
+            chatDAO.crea(chat);
+            return chat;
+        } catch (DataIntegrityViolationException exception) {
+            return chatDAO.trovaPerRichiesta(richiesta.getIdRichiesta())
+                .orElseThrow(() -> exception);
+        }
     }
 
     private Richiesta richiestaAutorizzata(Integer idRichiesta, Authentication authentication) {
