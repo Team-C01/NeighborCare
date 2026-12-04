@@ -47,7 +47,7 @@ Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_1
 | --- | --- | --- |
 | ED0 | Non applicabile (servizio IA non invocato o non disponibile) `[Alias0]` | `N/A` |
 | ED1 | Audio incomprensibile / trascrizione fallita `[ERROR]` | `Trascrizione Fallita` |
-| ED2 | Audio trascritto correttamente, ma uno o più campi obbligatori mancanti o non validi `[if DS_OK]` `[PROPERTY ED_OK]` | `Audio trascritto, ma Luogo di consegna = NULL` |
+| ED2 | Audio trascritto, ma uno o più campi obbligatori mancanti o non validi `[ERROR]` | `Audio trascritto, ma Luogo di consegna = NULL` |
 | ED3 | Audio trascritto correttamente e tutti i campi obbligatori estratti e validi `[if DS_OK]` `[PROPERTY ED_OK]` | `Audio trascritto correttamente e tutti i campi validi` |
 
 ## Parametro: Riepilogo e Conferma
@@ -56,14 +56,14 @@ Fonte: [UC_B_03 – Crea Richiesta IA](../rad/uc/UC_B_03.md) (Requisito: `RF_B_1
 
 | ID scelta | Scelta | Dato di esempio |
 | --- | --- | --- |
-| AR0 | Non applicabile (elaborazione IA non completata) `[Alias0]` | `N/A` |
-| AR1 | Modifica manuale di uno o più campi con valori non validi `[ERROR]` | `Luogo di consegna = "Via Verdi"` |
-| AR2 | Modifica manuale di uno o più campi con valori validi e nuova conferma `[if ED_OK]` | `Luogo di consegna = "Via Verdi 5, Salerno"` |
+| AR0 | Non applicabile (elaborazione IA non completata o dati estratti non validi) `[Alias0]` | `N/A` |
+| AR1 | Modifica manuale di uno o più campi con valori non validi `[ERROR]` | `Descrizione = "Spesa"` |
+| AR2 | Modifica manuale di uno o più campi con valori validi e nuova conferma `[if ED_OK]` | `Fascia oraria consegna = "18:00 – 19:00"` |
 | AR3 | Conferma dei dati estratti senza modifiche `[if ED_OK]` | `Nessuna Modifica` |
 
 **Vincoli:**
 - Le scelte all'interno di ciascuna categoria sono mutuamente esclusive.
-- La pipeline vocale segue una dipendenza sequenziale (`PM` -> `PA` -> `DA` -> `DS` -> `ED` -> `AR`): qualsiasi condizione `[ERROR]` lungo la catena interrompe il flusso e imposta tutte le categorie successive su non applicabile (`Alias0`).
-- Quando l'elaborazione IA raggiunge la schermata di riepilogo (`ED2` o `ED3`), le scelte `AR1`, `AR2` e `AR3` sono tutte valutabili; nel caso `ED2 + AR3`, la conferma diretta senza correzioni attiva la validazione finale che blocca il salvataggio.
+- La pipeline vocale segue una dipendenza sequenziale (`PM` -> `PA` -> `DA` -> `DS` -> `ED` -> `AR`): qualsiasi condizione `[ERROR]` lungo la catena (incluse `ED1` ed `ED2`, secondo UC_B_03 `4.e1`–`4.e5`) interrompe il flusso prima del riepilogo e imposta tutte le categorie successive su non applicabile (`Alias0`).
+- Solo quando tutti i campi estratti dall'IA sono validi (`ED3`) il sistema mostra la schermata di riepilogo precompilata, rendendo valutabili le scelte `AR1`, `AR2` e `AR3`.
 
 I [Test Frame](TF_UC_B_03.md) indicano i risultati attesi.
