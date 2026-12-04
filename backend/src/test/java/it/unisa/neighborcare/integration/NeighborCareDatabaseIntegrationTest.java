@@ -1,5 +1,14 @@
 package it.unisa.neighborcare.integration;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -8,10 +17,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
 import it.unisa.neighborcare.model.dao.ChatDAO;
@@ -33,15 +46,19 @@ import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.model.entity.TipoNotifica;
-
-import java.time.LocalDateTime;
-
+import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
+import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -50,6 +67,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @EnabledIfSystemProperty(named = "neighborcare.integration.database", matches = "true")
 class NeighborCareDatabaseIntegrationTest {
+    private static final String EMAIL_NEIGHBOR_CONCURRENCY_FIRST =
+            "neighbor-service-concurrency-first@example.test";
+    private static final String EMAIL_NEIGHBOR_CONCURRENCY_SECOND =
+            "neighbor-service-concurrency-second@example.test";
+    private static final String EMAIL_BENEFICIARY_CONCURRENCY =
+            "beneficiary-service-concurrency@example.test";
+    private static final String EMAIL_NEIGHBOR_ROLLBACK =
+            "neighbor-service-rollback@example.test";
+    private static final String EMAIL_BENEFICIARY_ROLLBACK =
+            "beneficiary-service-rollback@example.test";
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
@@ -84,6 +112,12 @@ class NeighborCareDatabaseIntegrationTest {
     private NotificaDAO notificaDAO;
 
     @Autowired
+    private RichiestaService richiestaService;
+
+    @MockitoSpyBean
+    private NotificaService notificaService;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @AfterEach
@@ -93,7 +127,7 @@ class NeighborCareDatabaseIntegrationTest {
                 WHERE codice_notifica = ?
                    OR id_destinatario IN (
                        SELECT id_utente FROM utente_registrato
-                       WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?)
+                       WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    )
                 """,
                 "NOTIFICA-INTEGRATION",
@@ -104,7 +138,12 @@ class NeighborCareDatabaseIntegrationTest {
                 "duplicate-beneficiary-integration@example.test",
                 "coordinator-integration@example.test",
                 "second-coordinator-integration@example.test",
-                "invalid-state-integration@example.test"
+                "invalid-state-integration@example.test",
+                EMAIL_NEIGHBOR_CONCURRENCY_FIRST,
+                EMAIL_NEIGHBOR_CONCURRENCY_SECOND,
+                EMAIL_BENEFICIARY_CONCURRENCY,
+                EMAIL_NEIGHBOR_ROLLBACK,
+                EMAIL_BENEFICIARY_ROLLBACK
         );
         jdbcTemplate.update("""
                 DELETE FROM messaggio
@@ -133,15 +172,17 @@ class NeighborCareDatabaseIntegrationTest {
                 "invalid-state-integration@example.test"
         );
         jdbcTemplate.update(
-                "DELETE FROM richiesta WHERE codice_richiesta IN (?, ?, ?, ?)",
+                "DELETE FROM richiesta WHERE codice_richiesta IN (?, ?, ?, ?, ?, ?)",
                 "REQUEST-INTEGRATION",
                 "REQUEST-DUPLICATE-CHAT-INTEGRATION",
                 "REQUEST-REASSIGNMENT-INTEGRATION",
-                "REQUEST-INVALID-TRANSITION-INTEGRATION"
+                "REQUEST-INVALID-TRANSITION-INTEGRATION",
+                "REQUEST-SERVICE-CONCURRENCY-INTEGRATION",
+                "REQUEST-SERVICE-ROLLBACK-INTEGRATION"
         );
         jdbcTemplate.update("""
                 DELETE FROM utente_registrato
-                WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?)
+                WHERE email IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 "neighbor-integration@example.test",
                 "neighbor-second-integration@example.test",
@@ -150,11 +191,16 @@ class NeighborCareDatabaseIntegrationTest {
                 "duplicate-beneficiary-integration@example.test",
                 "coordinator-integration@example.test",
                 "second-coordinator-integration@example.test",
-                "invalid-state-integration@example.test"
+                "invalid-state-integration@example.test",
+                EMAIL_NEIGHBOR_CONCURRENCY_FIRST,
+                EMAIL_NEIGHBOR_CONCURRENCY_SECOND,
+                EMAIL_BENEFICIARY_CONCURRENCY,
+                EMAIL_NEIGHBOR_ROLLBACK,
+                EMAIL_BENEFICIARY_ROLLBACK
         );
         jdbcTemplate.update("""
                 DELETE FROM comunita
-                WHERE identificativo IN (?, ?, ?, ?, ?, ?, ?)
+                WHERE identificativo IN (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 "community-integration",
                 "duplicate-chat-integration",
@@ -162,7 +208,9 @@ class NeighborCareDatabaseIntegrationTest {
                 "rollback-integration",
                 "constraints-integration",
                 "state-transition-reassignment",
-                "state-transition-invalid"
+                "state-transition-invalid",
+                "service-concurrency-integration",
+                "service-rollback-integration"
         );
     }
 
@@ -443,6 +491,212 @@ class NeighborCareDatabaseIntegrationTest {
             secondo.setEmail("second-coordinator-integration@example.test");
             coordinatoreDAO.inserisci(secondo);
         });
+    }
+
+    @Test
+    void accettaLaRichiestaUnaSolaVoltaConDueNeighborConcorrentiSuPostgres() throws Exception {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("service-concurrency-integration"));
+
+        Neighbor primoNeighbor = nuovoNeighbor(idComunita);
+        primoNeighbor.setEmail(EMAIL_NEIGHBOR_CONCURRENCY_FIRST);
+        primoNeighbor.setCodiceNeighbor("NEIGHBOR-SERVICE-CONCURRENCY-FIRST");
+        primoNeighbor.setNome("Primo");
+        int idPrimoNeighbor = neighborDAO.inserisci(primoNeighbor);
+
+        Neighbor secondoNeighbor = nuovoNeighbor(idComunita);
+        secondoNeighbor.setEmail(EMAIL_NEIGHBOR_CONCURRENCY_SECOND);
+        secondoNeighbor.setCodiceNeighbor("NEIGHBOR-SERVICE-CONCURRENCY-SECOND");
+        secondoNeighbor.setNome("Secondo");
+        int idSecondoNeighbor = neighborDAO.inserisci(secondoNeighbor);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        beneficiario.setEmail(EMAIL_BENEFICIARY_CONCURRENCY);
+        beneficiario.setCodiceBeneficiario("BENEFICIARY-SERVICE-CONCURRENCY");
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Richiesta richiesta = nuovaRichiesta(idComunita, idBeneficiario);
+        richiesta.setCodiceRichiesta("REQUEST-SERVICE-CONCURRENCY-INTEGRATION");
+        int idRichiesta = richiestaDAO.crea(richiesta);
+
+        CountDownLatch operazioniPronte = new CountDownLatch(2);
+        CountDownLatch avvio = new CountDownLatch(1);
+        AtomicInteger pidPrimo = new AtomicInteger();
+        AtomicInteger pidSecondo = new AtomicInteger();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<EsitoAccettazione> primoEsito = executor.submit(() ->
+                    accettaInTransazioneIndipendente(
+                            idRichiesta,
+                            idComunita,
+                            idPrimoNeighbor,
+                            EMAIL_NEIGHBOR_CONCURRENCY_FIRST,
+                            operazioniPronte,
+                            avvio,
+                            pidPrimo
+                    ));
+            Future<EsitoAccettazione> secondoEsito = executor.submit(() ->
+                    accettaInTransazioneIndipendente(
+                            idRichiesta,
+                            idComunita,
+                            idSecondoNeighbor,
+                            EMAIL_NEIGHBOR_CONCURRENCY_SECOND,
+                            operazioniPronte,
+                            avvio,
+                            pidSecondo
+                    ));
+
+            assertTrue(operazioniPronte.await(10, TimeUnit.SECONDS));
+            avvio.countDown();
+
+            List<EsitoAccettazione> esiti = List.of(
+                    primoEsito.get(20, TimeUnit.SECONDS),
+                    secondoEsito.get(20, TimeUnit.SECONDS)
+            );
+            List<EsitoAccettazione> accettazioniRiuscite = esiti.stream()
+                    .filter(EsitoAccettazione::riuscita)
+                    .toList();
+            assertEquals(1, accettazioniRiuscite.size());
+            assertEquals(
+                    1,
+                    esiti.stream().filter(esito -> Integer.valueOf(409).equals(esito.statusHttp())).count()
+            );
+            assertNotEquals(pidPrimo.get(), pidSecondo.get());
+
+            int idNeighborVincitore = accettazioniRiuscite.getFirst().idNeighbor();
+            Richiesta persistita = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
+            assertEquals(StatoRichiesta.ACCETTATA, persistita.getStato());
+            assertEquals(idNeighborVincitore, persistita.getIdNeighbor());
+            assertEquals(
+                    1,
+                    jdbcTemplate.queryForObject(
+                            "SELECT COUNT(*) FROM richiesta WHERE id_richiesta = ? AND id_neighbor IS NOT NULL",
+                            Integer.class,
+                            idRichiesta
+                    )
+            );
+
+            List<Notifica> notifiche = notificaDAO.trovaPerDestinatario(idBeneficiario);
+            assertEquals(1, notifiche.size());
+            assertEquals(TipoNotifica.RICHIESTA_ACCETTATA, notifiche.getFirst().getTipoNotifica());
+        } finally {
+            avvio.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void annullaAssegnazioneEInserimentoNotificaDopoErrorePostInserimento() {
+        int idComunita = comunitaDAO.inserisci(nuovaComunita("service-rollback-integration"));
+
+        Neighbor neighbor = nuovoNeighbor(idComunita);
+        neighbor.setEmail(EMAIL_NEIGHBOR_ROLLBACK);
+        neighbor.setCodiceNeighbor("NEIGHBOR-SERVICE-ROLLBACK");
+        int idNeighbor = neighborDAO.inserisci(neighbor);
+
+        Beneficiario beneficiario = nuovoBeneficiario(idComunita);
+        beneficiario.setEmail(EMAIL_BENEFICIARY_ROLLBACK);
+        beneficiario.setCodiceBeneficiario("BENEFICIARY-SERVICE-ROLLBACK");
+        int idBeneficiario = beneficiarioDAO.inserisci(beneficiario);
+
+        Richiesta richiesta = nuovaRichiesta(idComunita, idBeneficiario);
+        richiesta.setCodiceRichiesta("REQUEST-SERVICE-ROLLBACK-INTEGRATION");
+        int idRichiesta = richiestaDAO.crea(richiesta);
+
+        doAnswer(invocazione -> {
+            assertEquals(EsitoInvioNotifica.CREATA, invocazione.callRealMethod());
+            assertEquals(1, notificaDAO.trovaPerDestinatario(idBeneficiario).size());
+            throw new ErroreDopoInserimentoNotifica();
+        }).when(notificaService).creaNotifica(any(Notifica.class));
+
+        assertThrows(
+                ErroreDopoInserimentoNotifica.class,
+                () -> richiestaService.accettaRichiesta(
+                        idRichiesta,
+                        autenticazioneNeighbor(idNeighbor, idComunita, EMAIL_NEIGHBOR_ROLLBACK)
+                )
+        );
+
+        Richiesta dopoRollback = richiestaDAO.trovaPerId(idRichiesta).orElseThrow();
+        assertEquals(StatoRichiesta.IN_ATTESA, dopoRollback.getStato());
+        assertNull(dopoRollback.getIdNeighbor());
+        assertEquals(
+                0,
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM richiesta WHERE id_richiesta = ? AND id_neighbor IS NOT NULL",
+                        Integer.class,
+                        idRichiesta
+                )
+        );
+        assertTrue(notificaDAO.trovaPerDestinatario(idBeneficiario).isEmpty());
+    }
+
+    private EsitoAccettazione accettaInTransazioneIndipendente(
+            int idRichiesta,
+            int idComunita,
+            int idNeighbor,
+            String emailNeighbor,
+            CountDownLatch operazioniPronte,
+            CountDownLatch avvio,
+            AtomicInteger backendPid
+    ) {
+        TransactionTemplate transazione = new TransactionTemplate(transactionManager);
+        transazione.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            return transazione.execute(status -> {
+                backendPid.set(jdbcTemplate.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                operazioniPronte.countDown();
+                attendiAvvio(avvio);
+                richiestaService.accettaRichiesta(
+                        idRichiesta,
+                        autenticazioneNeighbor(idNeighbor, idComunita, emailNeighbor)
+                );
+                return new EsitoAccettazione(idNeighbor, null);
+            });
+        } catch (ResponseStatusException exception) {
+            return new EsitoAccettazione(idNeighbor, exception.getStatusCode().value());
+        }
+    }
+
+    private static void attendiAvvio(CountDownLatch avvio) {
+        try {
+            if (!avvio.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timeout durante l'avvio delle accettazioni concorrenti");
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Attesa delle accettazioni concorrenti interrotta", exception);
+        }
+    }
+
+    private static Authentication autenticazioneNeighbor(
+            int idNeighbor,
+            int idComunita,
+            String emailNeighbor
+    ) {
+        UtenteAutenticato utente = new UtenteAutenticato(
+                idNeighbor,
+                "Neighbor",
+                "Sintetico",
+                emailNeighbor,
+                "hash-sintetico",
+                "NEIGHBOR",
+                idComunita,
+                true
+        );
+        return UsernamePasswordAuthenticationToken.authenticated(
+                utente,
+                null,
+                utente.getAuthorities()
+        );
+    }
+
+    private record EsitoAccettazione(int idNeighbor, Integer statusHttp) {
+        private boolean riuscita() {
+            return statusHttp == null;
+        }
+    }
+
+    private static class ErroreDopoInserimentoNotifica extends RuntimeException {
     }
 
     private void assertConstraintViolationInNewTransaction(Runnable operation) {

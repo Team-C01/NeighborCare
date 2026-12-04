@@ -2,10 +2,12 @@ package it.unisa.neighborcare.unit.gestione_richieste;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -241,6 +244,38 @@ class RichiestaServiceTest {
             richiestaService.ottieniRichiesteInAttesaDellaComunita(neighborAuthentication)
         );
         verify(richiestaDAO).trovaInAttesaPerComunita(ID_COMUNITA);
+    }
+
+    @ParameterizedTest(name = "TC_NB_06.5 rifiuta id richiesta {0}")
+    @NullSource
+    @ValueSource(ints = {0, -1})
+    void TC_NB_06_5_rifiutaIdRichiestaNonValidoSenzaModifiche(Integer idRichiesta) {
+        Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(ID_UTENTE);
+        neighbor.setIdComunita(ID_COMUNITA);
+        neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
+        when(neighborDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(neighbor));
+        when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE)).thenReturn(Optional.of(neighbor));
+
+        ResponseStatusException dettagliException = assertThrows(
+            ResponseStatusException.class,
+            () -> richiestaService.ottieniDettagliParziali(idRichiesta, neighborAuthentication)
+        );
+        assertEquals(400, dettagliException.getStatusCode().value());
+        assertTrue(dettagliException.getReason().contains("Richiesta non selezionata"));
+
+        ResponseStatusException accettazioneException = assertThrows(
+            ResponseStatusException.class,
+            () -> richiestaService.accettaRichiesta(idRichiesta, neighborAuthentication)
+        );
+        assertEquals(400, accettazioneException.getStatusCode().value());
+        assertTrue(accettazioneException.getReason().contains("Richiesta non selezionata"));
+
+        verify(neighborDAO).trovaPerIdUtente(ID_UTENTE);
+        verify(neighborDAO).trovaPerIdUtenteConLock(ID_UTENTE);
+        verifyNoInteractions(richiestaDAO, beneficiarioDAO);
+        verify(notificaService, never()).creaNotifica(any());
     }
 
     private static Stream<Arguments> casiNonValidi() {
