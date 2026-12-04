@@ -10,7 +10,7 @@ actor Coordinatore
 
 package "Gestione Coordinatore" {
     usecase "VisualizzaNeighborsVerificati" as UC1
-    usecase "VerificaNeighbor" as UC2
+    usecase "VerificaNuovoNeighbor" as UC2
     usecase "VisualizzaRichieste" as UC3
     usecase "VisualizzaDettagliAnomalia" as UC4
     usecase "AnnullaRichiestaCoordinatore" as UC5

@@ -7,7 +7,7 @@ hide footbox
 
 actor Neighbor
 boundary Richieste_Boundary
-control PresaInCarico_Control
+control AccettaRichiesta_Control
 entity Neighbor_Entity
 entity Richiesta_Entity
 
@@ -15,18 +15,18 @@ activate Neighbor
 Neighbor -> Richieste_Boundary : selezionaRichiesta(id)
 activate Richieste_Boundary
 
-Richieste_Boundary -> PresaInCarico_Control : richiediDettagliParzialiRichiesta(id)
-activate PresaInCarico_Control
+Richieste_Boundary -> AccettaRichiesta_Control : richiediDettagliParzialiRichiesta(id)
+activate AccettaRichiesta_Control
 
-PresaInCarico_Control -> Richiesta_Entity : ottieniDettagliParzialiRichiesta(id)
+AccettaRichiesta_Control -> Richiesta_Entity : ottieniDettagliParzialiRichiesta(id)
 activate Richiesta_Entity
-Richiesta_Entity -->> PresaInCarico_Control : richiesta
+Richiesta_Entity -->> AccettaRichiesta_Control : richiesta
 deactivate Richiesta_Entity
 
 alt richiesta ancora IN_ATTESA
 
     create boundary DettagliRichiesta_Boundary
-    PresaInCarico_Control -->> DettagliRichiesta_Boundary : <<create>>(dettagliParziali)
+    AccettaRichiesta_Control -->> DettagliRichiesta_Boundary : <<create>>(dettagliParziali)
     deactivate Richieste_Boundary
 
     Neighbor -> DettagliRichiesta_Boundary : cliccaConfermaAccettazione()
@@ -34,95 +34,97 @@ alt richiesta ancora IN_ATTESA
 
     alt conferma accettazione
 
-        DettagliRichiesta_Boundary -> PresaInCarico_Control : confermaAccettazione()
+        DettagliRichiesta_Boundary -> AccettaRichiesta_Control : confermaAccettazione()
 
-        PresaInCarico_Control -> Neighbor_Entity : verificaStato(codiceNeighbor)
+        AccettaRichiesta_Control -> Neighbor_Entity : verificaStato(codiceNeighbor)
         activate Neighbor_Entity
-        Neighbor_Entity -->> PresaInCarico_Control : statoNeighbor
+        Neighbor_Entity -->> AccettaRichiesta_Control : statoNeighbor
         deactivate Neighbor_Entity
 
         alt Neighbor ancora verificato
 
-            PresaInCarico_Control -> Richiesta_Entity : ottieniDettagliParzialiRichiesta(id)
+            AccettaRichiesta_Control -> Richiesta_Entity : ottieniDettagliParzialiRichiesta(id)
             activate Richiesta_Entity
-            Richiesta_Entity -->> PresaInCarico_Control : richiesta
+            Richiesta_Entity -->> AccettaRichiesta_Control : richiesta
             deactivate Richiesta_Entity
 
             alt richiesta ancora IN_ATTESA
 
                 loop nuovo tentativo in caso di errore di connessione
 
-                    PresaInCarico_Control -> Richiesta_Entity : assegnaRichiesta(id, codiceNeighbor)
+                    AccettaRichiesta_Control -> Richiesta_Entity : assegnaRichiesta(id, codiceNeighbor)
                     activate Richiesta_Entity
-                    Richiesta_Entity -->> PresaInCarico_Control : esitoAssegnazione
+                    Richiesta_Entity -->> AccettaRichiesta_Control : esitoAssegnazione
                     deactivate Richiesta_Entity
 
                     opt assegnazione riuscita
 
-                        PresaInCarico_Control -> Richiesta_Entity : impostaStatoAccettato(id)
+                        AccettaRichiesta_Control -> Richiesta_Entity : impostaStatoAccettato(id)
                         activate Richiesta_Entity
-                        Richiesta_Entity -->> PresaInCarico_Control : esitoAggiornamento
+                        Richiesta_Entity -->> AccettaRichiesta_Control : esitoAggiornamento
                         deactivate Richiesta_Entity
 
                     end
 
                     opt errore di connessione
 
-                        PresaInCarico_Control -> DettagliRichiesta_Boundary : mostraErroreDiConnessione()
+                        AccettaRichiesta_Control -> DettagliRichiesta_Boundary : mostraErroreDiConnessione()
                         Neighbor -> DettagliRichiesta_Boundary : cliccaEffettuaNuovoTentativo()
-                        DettagliRichiesta_Boundary -> PresaInCarico_Control : effettuaNuovoTentativo()
+                        DettagliRichiesta_Boundary -> AccettaRichiesta_Control : effettuaNuovoTentativo()
 
                 end
 
                 alt accettazione riuscita
 
                     create entity Notifica_Entity
-                    PresaInCarico_Control -> Notifica_Entity : <<create>>(Beneficiario, RICHIESTA_ACCETTATA, titolo, testo)
+                    AccettaRichiesta_Control -> Notifica_Entity : <<create>>(Beneficiario, RICHIESTA_ACCETTATA, titolo, testo)
 
-                    PresaInCarico_Control -> Richiesta_Entity : ottieniDettagliCompleti(id)
+                    AccettaRichiesta_Control -> Richiesta_Entity : ottieniDettagliCompleti(id)
                     activate Richiesta_Entity
-                    Richiesta_Entity -->> PresaInCarico_Control : dettagliCompleti
+                    Richiesta_Entity -->> AccettaRichiesta_Control : dettagliCompleti
                     deactivate Richiesta_Entity
 
-                    PresaInCarico_Control -> DettagliRichiesta_Boundary : mostraDettagliCompleti()
+                    AccettaRichiesta_Control -> DettagliRichiesta_Boundary : mostraDettagliCompleti()
 
                 else commissione non più disponibile o accettazione non riuscita
 
-                    PresaInCarico_Control -> Richieste_Boundary : mostraMessaggioNonDisponibile()
-                    PresaInCarico_Control -> Richieste_Boundary : mostraRichieste()
+                    AccettaRichiesta_Control -> Richieste_Boundary : mostraMessaggioNonDisponibile()
+                    activate Richieste_Boundary
+                    AccettaRichiesta_Control -> Richieste_Boundary : mostraRichieste()
 
                 end
 
             else commissione non più disponibile
 
-                PresaInCarico_Control -> Richieste_Boundary : mostraMessaggioNonDisponibile()
-                PresaInCarico_Control -> Richieste_Boundary : mostraRichieste()
+                AccettaRichiesta_Control -> Richieste_Boundary : mostraMessaggioNonDisponibile()
+                AccettaRichiesta_Control -> Richieste_Boundary : mostraRichieste()
 
             end
 
         else Neighbor non più verificato
 
-            PresaInCarico_Control -> DettagliRichiesta_Boundary : bloccaAccettazione()
+            AccettaRichiesta_Control -> DettagliRichiesta_Boundary : bloccaAccettazione()
 
         end
 
     else annullamento accettazione
 
         Neighbor -> DettagliRichiesta_Boundary : cliccaAnnulla()
-        DettagliRichiesta_Boundary -> PresaInCarico_Control : annulla()
-        PresaInCarico_Control -> Richieste_Boundary : mostraRichieste()
+        DettagliRichiesta_Boundary -> AccettaRichiesta_Control : annulla()
+        AccettaRichiesta_Control -> Richieste_Boundary : mostraRichieste()
         destroy DettagliRichiesta_Boundary
 
     end
 
 else commissione non più disponibile
 
-    PresaInCarico_Control -> Richieste_Boundary : mostraMessaggioNonDisponibile()
-    PresaInCarico_Control -> Richieste_Boundary : mostraRichieste()
+AccettaRichiesta_Control -> Richieste_Boundary : mostraMessaggioNonDisponibile()
+AccettaRichiesta_Control -> Richieste_Boundary : mostraRichieste()
+deactivate Richieste_Boundary
 
 end
 
-deactivate PresaInCarico_Control
+deactivate AccettaRichiesta_Control
 deactivate Neighbor
 
 @enduml
