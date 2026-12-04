@@ -10,6 +10,7 @@ public interface NeighborDAO {
     int inserisci(Neighbor neighbor);
     Optional<Neighbor> trovaPerCodice(String codiceNeighbor);
     Optional<Neighbor> trovaPerIdUtente(Integer idUtente);
+    Optional<Neighbor> trovaPerIdUtenteConLock(Integer idUtente);
     List<Neighbor> trovaInAttesaPerComunita(Integer idComunita);
     Optional<Neighbor> trovaInAttesaPerCodiceEComunita(String codiceNeighbor, Integer idComunita);
     boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato);

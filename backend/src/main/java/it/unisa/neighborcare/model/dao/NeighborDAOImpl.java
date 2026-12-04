@@ -60,6 +60,15 @@ public class NeighborDAOImpl implements NeighborDAO {
     }
 
     @Override
+    public Optional<Neighbor> trovaPerIdUtenteConLock(Integer idUtente) {
+        return jdbcTemplate.query(
+            "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.id_utente = ? FOR UPDATE OF n",
+            rs -> rs.next() ? Optional.of(mappaNeighbor(rs)) : Optional.empty(),
+            idUtente
+        );
+    }
+
+    @Override
     public List<Neighbor> trovaInAttesaPerComunita(Integer idComunita) {
         return jdbcTemplate.query(
             "SELECT u.*, n.* FROM neighbor n JOIN utente_registrato u ON u.id_utente = n.id_utente WHERE n.id_comunita = ? AND n.stato_neighbor = ? ORDER BY u.cognome, u.nome, n.codice_neighbor",

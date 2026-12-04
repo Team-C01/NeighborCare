@@ -147,12 +147,8 @@ public class RichiestaService {
     }
 
     public List<Richiesta> ottieniRichiesteInAttesaDellaComunita(Authentication authentication) {
-        UtenteAutenticato utente = utenteAutenticato(authentication);
-        if (utente == null
-            || !(RuoloUtente.NEIGHBOR.equals(utente.getRuolo())
-                || RuoloUtente.COORDINATORE.equals(utente.getRuolo()))) {
-            throw new SecurityException("Ruolo non autorizzato");
-        }
+        UtenteAutenticato utente = neighborAutenticato(authentication);
+        ottieniNeighborVerificato(utente);
         return richiestaDAO.trovaInAttesaPerComunita(utente.getIdComunita());
     }
 
@@ -190,7 +186,7 @@ public class RichiestaService {
         Authentication authentication
     ) {
         UtenteAutenticato utente = neighborAutenticato(authentication);
-        Neighbor neighbor = ottieniNeighborVerificato(utente);
+        Neighbor neighbor = ottieniNeighborVerificatoConLock(utente);
         Richiesta richiesta = richiestaPerComunita(idRichiesta, utente.getIdComunita());
         if (Objects.equals(richiesta.getIdNeighbor(), utente.getIdUtente())) {
             return RichiestaDettaglioCompletoDTO.daEntita(richiesta, beneficiarioDella(richiesta));
@@ -244,6 +240,16 @@ public class RichiestaService {
             throw new IllegalStateException("Verifica Neighbor non disponibile");
         }
         return neighborDAO.trovaPerIdUtente(utente.getIdUtente())
+            .filter(neighbor -> neighbor.getStatoNeighbor() == StatoNeighbor.VERIFICATO
+                && Objects.equals(neighbor.getIdComunita(), utente.getIdComunita()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Neighbor non verificato"));
+    }
+
+    private Neighbor ottieniNeighborVerificatoConLock(UtenteAutenticato utente) {
+        if (neighborDAO == null) {
+            throw new IllegalStateException("Verifica Neighbor non disponibile");
+        }
+        return neighborDAO.trovaPerIdUtenteConLock(utente.getIdUtente())
             .filter(neighbor -> neighbor.getStatoNeighbor() == StatoNeighbor.VERIFICATO
                 && Objects.equals(neighbor.getIdComunita(), utente.getIdComunita()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Neighbor non verificato"));
