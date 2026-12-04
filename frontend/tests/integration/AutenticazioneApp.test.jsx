@@ -18,9 +18,9 @@ let container;
 let root;
 
 const ruoli = [
-  ['BENEFICIARIO', 'Beneficiario'],
-  ['NEIGHBOR', 'Neighbor'],
-  ['COORDINATORE', 'Coordinatore'],
+  ['BENEFICIARIO', 'Beneficiario', 'Dashboard', '#contenuto-principale'],
+  ['NEIGHBOR', 'Neighbor', 'Bacheca richieste', '#bacheca-richieste'],
+  ['COORDINATORE', 'Coordinatore', 'Dashboard', '#contenuto-principale'],
 ];
 
 function creaIdentita(ruolo) {
@@ -100,7 +100,7 @@ beforeEach(() => {
 
 it.each(ruoli)(
   'mostra la dashboard e la sola navigazione disponibile per %s',
-  async (ruolo, etichettaRuolo) => {
+  async (ruolo, etichettaRuolo, etichettaNavigazione, destinazione) => {
     autenticazione.ottieniIdentitaCorrente.mockResolvedValue(
       creaIdentita(ruolo),
     );
@@ -112,10 +112,11 @@ it.each(ruoli)(
 
     expect(navigazione).not.toBeNull();
     expect(navigazione.querySelectorAll('a')).toHaveLength(1);
-    expect(navigazione.querySelector('a')?.textContent).toBe('Dashboard');
-    expect(navigazione.querySelector('a')?.getAttribute('aria-current')).toBe(
-      'page',
-    );
+    const collegamento = navigazione.querySelector('a');
+    expect(collegamento?.textContent.trim()).toBe(etichettaNavigazione);
+    expect(collegamento?.getAttribute('href')).toBe(destinazione);
+    expect(collegamento?.getAttribute('aria-current')).toBe('page');
+    expect(app.querySelector(destinazione)).not.toBeNull();
     expect(app.textContent).toContain(etichettaRuolo);
   },
 );

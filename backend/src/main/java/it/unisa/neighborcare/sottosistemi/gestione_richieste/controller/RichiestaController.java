@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -52,6 +53,30 @@ public class RichiestaController {
         return richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication).stream()
             .map(RichiestaDisponibileDTO::daEntita)
             .toList();
+    }
+
+    @GetMapping("/{idRichiesta}/dettagli")
+    public RichiestaDettaglioParzialeDTO dettagliParziali(
+        @PathVariable Integer idRichiesta,
+        Authentication authentication
+    ) {
+        return richiestaService.ottieniDettagliParziali(idRichiesta, authentication);
+    }
+
+    @GetMapping("/{idRichiesta}/dettagli-completi")
+    public RichiestaDettaglioCompletoDTO dettagliCompleti(
+        @PathVariable Integer idRichiesta,
+        Authentication authentication
+    ) {
+        return richiestaService.ottieniDettagliCompleti(idRichiesta, authentication);
+    }
+
+    @PostMapping("/{idRichiesta}/accetta")
+    public RichiestaDettaglioCompletoDTO accetta(
+        @PathVariable Integer idRichiesta,
+        Authentication authentication
+    ) {
+        return richiestaService.accettaRichiesta(idRichiesta, authentication);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

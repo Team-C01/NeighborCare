@@ -3,6 +3,7 @@ package it.unisa.neighborcare.unit.gestione_richieste;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,6 +32,8 @@ import it.unisa.neighborcare.model.entity.Richiesta;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.ErroreRichiestaDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioCompletoDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioParzialeDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDisponibileDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaController;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
@@ -133,6 +136,59 @@ class RichiestaControllerTest {
         assertFalse(campiPubblici.contains("luogoRitiro"));
         assertFalse(campiPubblici.contains("luogoConsegna"));
         verify(richiestaService).ottieniRichiesteInAttesaDellaComunita(authentication);
+    }
+
+    @Test
+    void dettagliParzialiDelegaAlServizioConRichiestaESessioneCorrenti() {
+        RichiestaDettaglioParzialeDTO dettagli = new RichiestaDettaglioParzialeDTO(
+            "REQ-23052027-0099",
+            "Via Roma, Salerno",
+            "Via Verdi, Salerno",
+            LocalDateTime.of(2027, 5, 23, 11, 0),
+            LocalDateTime.of(2027, 5, 23, 12, 0)
+        );
+        when(richiestaService.ottieniDettagliParziali(12, authentication)).thenReturn(dettagli);
+
+        assertSame(dettagli, richiestaController.dettagliParziali(12, authentication));
+        verify(richiestaService).ottieniDettagliParziali(12, authentication);
+    }
+
+    @Test
+    void dettagliCompletiDelegaAlServizioConRichiestaESessioneCorrenti() {
+        RichiestaDettaglioCompletoDTO dettagli = new RichiestaDettaglioCompletoDTO(
+            "REQ-23052027-0099",
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            LocalDateTime.of(2027, 5, 23, 11, 0),
+            LocalDateTime.of(2027, 5, 23, 12, 0),
+            "Ada",
+            "Rossi"
+        );
+        when(richiestaService.ottieniDettagliCompleti(12, authentication)).thenReturn(dettagli);
+
+        assertSame(dettagli, richiestaController.dettagliCompleti(12, authentication));
+        verify(richiestaService).ottieniDettagliCompleti(12, authentication);
+    }
+
+    @Test
+    void accettaDelegaAlServizioConRichiestaESessioneCorrenti() {
+        RichiestaDettaglioCompletoDTO dettagli = new RichiestaDettaglioCompletoDTO(
+            "REQ-23052027-0099",
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            LocalDateTime.of(2027, 5, 23, 11, 0),
+            LocalDateTime.of(2027, 5, 23, 12, 0),
+            "Ada",
+            "Rossi"
+        );
+        when(richiestaService.accettaRichiesta(12, authentication)).thenReturn(dettagli);
+
+        assertSame(dettagli, richiestaController.accetta(12, authentication));
+        verify(richiestaService).accettaRichiesta(12, authentication);
     }
 
     @Test

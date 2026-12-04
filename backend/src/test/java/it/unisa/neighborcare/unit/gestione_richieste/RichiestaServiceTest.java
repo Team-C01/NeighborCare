@@ -2,10 +2,12 @@ package it.unisa.neighborcare.unit.gestione_richieste;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -20,18 +22,24 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
+import it.unisa.neighborcare.model.dao.NeighborDAO;
 import it.unisa.neighborcare.model.dao.RichiestaDAO;
 import it.unisa.neighborcare.model.entity.Beneficiario;
+import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.model.entity.Richiesta;
+import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.StatoRichiesta;
+import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
@@ -49,12 +57,23 @@ class RichiestaServiceTest {
     @Mock
     private BeneficiarioDAO beneficiarioDAO;
 
+    @Mock
+    private NeighborDAO neighborDAO;
+
+    @Mock
+    private NotificaService notificaService;
+
     private RichiestaService richiestaService;
     private Authentication authentication;
 
     @BeforeEach
     void configuraServizioEBeneficiarioAutenticato() {
-        richiestaService = new RichiestaService(richiestaDAO, beneficiarioDAO);
+        richiestaService = new RichiestaService(
+            richiestaDAO,
+            beneficiarioDAO,
+            neighborDAO,
+            notificaService
+        );
         authentication = autenticazionePerRuolo("BENEFICIARIO");
         Beneficiario beneficiario = new Beneficiario();
         beneficiario.setIdUtente(ID_UTENTE);
@@ -64,10 +83,11 @@ class RichiestaServiceTest {
 
     @Test
     void rifiutaBeneficiarioPerRichiesteInAttesaDellaComunita() {
-        assertThrows(
-            SecurityException.class,
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class,
             () -> richiestaService.ottieniRichiesteInAttesaDellaComunita(authentication)
         );
+        assertEquals(403, exception.getStatusCode().value());
         verify(richiestaDAO, never()).trovaInAttesaPerComunita(any());
     }
 
@@ -213,12 +233,49 @@ class RichiestaServiceTest {
         richiesta.setStato(StatoRichiesta.IN_ATTESA);
         when(richiestaDAO.trovaInAttesaPerComunita(ID_COMUNITA)).thenReturn(List.of(richiesta));
         Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(ID_UTENTE);
+        neighbor.setIdComunita(ID_COMUNITA);
+        neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
+        when(neighborDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(neighbor));
 
         assertEquals(
             List.of(richiesta),
             richiestaService.ottieniRichiesteInAttesaDellaComunita(neighborAuthentication)
         );
         verify(richiestaDAO).trovaInAttesaPerComunita(ID_COMUNITA);
+    }
+
+    @ParameterizedTest(name = "TC_NB_06.5 rifiuta id richiesta {0}")
+    @NullSource
+    @ValueSource(ints = {0, -1})
+    void TC_NB_06_5_rifiutaIdRichiestaNonValidoSenzaModifiche(Integer idRichiesta) {
+        Authentication neighborAuthentication = autenticazionePerRuolo("NEIGHBOR");
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(ID_UTENTE);
+        neighbor.setIdComunita(ID_COMUNITA);
+        neighbor.setStatoNeighbor(StatoNeighbor.VERIFICATO);
+        when(neighborDAO.trovaPerIdUtente(ID_UTENTE)).thenReturn(Optional.of(neighbor));
+        when(neighborDAO.trovaPerIdUtenteConLock(ID_UTENTE)).thenReturn(Optional.of(neighbor));
+
+        ResponseStatusException dettagliException = assertThrows(
+            ResponseStatusException.class,
+            () -> richiestaService.ottieniDettagliParziali(idRichiesta, neighborAuthentication)
+        );
+        assertEquals(400, dettagliException.getStatusCode().value());
+        assertTrue(dettagliException.getReason().contains("Richiesta non selezionata"));
+
+        ResponseStatusException accettazioneException = assertThrows(
+            ResponseStatusException.class,
+            () -> richiestaService.accettaRichiesta(idRichiesta, neighborAuthentication)
+        );
+        assertEquals(400, accettazioneException.getStatusCode().value());
+        assertTrue(accettazioneException.getReason().contains("Richiesta non selezionata"));
+
+        verify(neighborDAO).trovaPerIdUtente(ID_UTENTE);
+        verify(neighborDAO).trovaPerIdUtenteConLock(ID_UTENTE);
+        verifyNoInteractions(richiestaDAO, beneficiarioDAO);
+        verify(notificaService, never()).creaNotifica(any());
     }
 
     private static Stream<Arguments> casiNonValidi() {
