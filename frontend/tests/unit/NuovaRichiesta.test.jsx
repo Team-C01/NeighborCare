@@ -39,6 +39,7 @@ afterEach(async () => {
     await act(async () => root.unmount());
     root = undefined;
   }
+  vi.useRealTimers();
   container?.remove();
   container = undefined;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -338,18 +339,21 @@ it('accetta la durata massima di 120 secondi', async () => {
   expect(container.textContent).toContain('Riepilogo della richiesta vocale');
 });
 
-it('rifiuta durate superiori a 120 secondi senza inviare audio', async () => {
+it('interrompe automaticamente la registrazione oltre 120 secondi e invia solo il limite', async () => {
+  vi.useFakeTimers();
   const microfono = configuraMicrofono();
+  richiestaApi.elaboraRichiestaConIA.mockResolvedValue(datiRichiestaIA());
   await renderForm();
   await cliccaPulsante('Inserisci con la voce');
   await cliccaPulsante('Avvia registrazione');
   microfono.avanzaTempo(121000);
-  await cliccaPulsante('Ferma e continua');
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(120000);
+  });
+  await completaElaborazioneIA();
 
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-    'supera i 120 secondi',
-  );
-  expect(richiestaApi.elaboraRichiestaConIA).not.toHaveBeenCalled();
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledOnce();
+  expect(richiestaApi.elaboraRichiestaConIA).toHaveBeenCalledWith(expect.any(Blob), 120);
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
 });
 

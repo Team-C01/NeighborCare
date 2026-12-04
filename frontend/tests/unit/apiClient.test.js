@@ -1,8 +1,13 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { inviaRichiestaApi } from '../../src/services/apiClient.js';
+
+beforeEach(() => {
+  document.cookie = 'XSRF-TOKEN=token-csrf-sintetico; path=/';
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/';
 });
 
 it('invia FormData senza impostare manualmente il Content-Type multipart', async () => {

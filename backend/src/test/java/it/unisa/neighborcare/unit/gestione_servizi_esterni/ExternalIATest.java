@@ -36,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ExternalIATest {
+    private static final byte[] AUDIO_OGG_VALIDO = {'O', 'g', 'g', 'S', 1, 2, 3};
     private static final String DTO_JSON = """
         {
           "tipologiaCommissione": "Ritiro spesa",
@@ -54,7 +55,7 @@ class ExternalIATest {
 
     @Test
     void adapterMappaLaRispostaJSONNelDTOEDeligAlaAPI() {
-        byte[] audio = {1, 2, 3};
+        byte[] audio = AUDIO_OGG_VALIDO;
         when(externalClient.processAudio(any(AudioPayload.class)))
             .thenReturn(new RawIAResponse(DTO_JSON));
         ExternalIAAdapter adapter = new ExternalIAAdapter(
@@ -123,7 +124,7 @@ class ExternalIATest {
             JsonMapper.builder().build()
         );
 
-        assertThrows(DatiIAInvalidiException.class, () -> adapter.inviaAudio(new byte[] {1}));
+        assertThrows(DatiIAInvalidiException.class, () -> adapter.inviaAudio(AUDIO_OGG_VALIDO));
     }
 
     @Test
@@ -152,7 +153,7 @@ class ExternalIATest {
 
             assertThrows(
                 DatiIAInvalidiException.class,
-                () -> adapter.inviaAudio(new byte[] {1})
+                () -> adapter.inviaAudio(AUDIO_OGG_VALIDO)
             );
         }
     }
