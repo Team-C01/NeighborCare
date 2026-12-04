@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import TabellaNeighbors from '../components/TabellaNeighbors.jsx';
 import {
   disattivaNeighbor,
   ottieniNeighborsVerificati,
@@ -144,25 +145,15 @@ function ElencoNeighborVerificati() {
     }
   }
 
+  const filtroAttivo = filtro.trim();
+  const titoloTabella = filtroAttivo
+    ? `Risultati della ricerca per "${filtroAttivo}"`
+    : `Neighbor verificati (${neighbors.length})`;
+
   return (
     <section className="elenco-neighbor-verificati" aria-labelledby="titolo-neighbor-verificati">
-      <h2 id="titolo-neighbor-verificati">Neighbor verificati</h2>
-      {messaggio && (
-        <p
-          className={erroreAzione ? 'verificati-messaggio verificati-messaggio-errore' : 'verificati-messaggio'}
-          role={erroreAzione ? 'alert' : 'status'}
-        >
-          {messaggio}
-        </p>
-      )}
-      <div className="verificati-toolbar">
-        <label htmlFor="filtro-neighbor-verificati">Cerca per nome o codice Neighbor</label>
-        <input
-          id="filtro-neighbor-verificati"
-          type="search"
-          value={filtro}
-          onChange={(evento) => setFiltro(evento.target.value)}
-        />
+      <div className="verificati-intestazione">
+        <h2 id="titolo-neighbor-verificati">Neighbors Verificati</h2>
         <button
           className="pulsante-secondario"
           type="button"
@@ -172,37 +163,67 @@ function ElencoNeighborVerificati() {
           {caricamento ? 'Aggiornamento elenco…' : 'Aggiorna elenco'}
         </button>
       </div>
+      {messaggio && (
+        <p
+          className={erroreAzione ? 'verificati-messaggio verificati-messaggio-errore' : 'verificati-messaggio'}
+          role={erroreAzione ? 'alert' : 'status'}
+        >
+          {messaggio}
+        </p>
+      )}
+      <div className="verificati-toolbar">
+        <label className="verificati-ricerca-label" htmlFor="filtro-neighbor-verificati">
+          Cerca per nome o codice Neighbor
+        </label>
+        <div className="verificati-ricerca-campo">
+          <svg
+            className="verificati-ricerca-icona"
+            viewBox="0 0 20 20"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M12.8 12.8L17 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <input
+            id="filtro-neighbor-verificati"
+            type="search"
+            placeholder="Cerca per nome o codice Neighbor…"
+            value={filtro}
+            onChange={(evento) => setFiltro(evento.target.value)}
+          />
+        </div>
+      </div>
 
       {caricamento && <p role="status">Caricamento dell’elenco…</p>}
       {erroreElenco && <p className="verificati-errore" role="alert">{erroreElenco}</p>}
       {!caricamento && !erroreElenco && neighbors.length === 0 && (
-        <p>Non ci sono Neighbor verificati.</p>
+        <p className="verificati-stato-vuoto">Non ci sono Neighbor verificati.</p>
       )}
 
       {!erroreElenco && neighbors.length > 0 && (
         <div className="verificati-layout">
-          <ul className="verificati-elenco" aria-label="Neighbor verificati">
-            {neighborsFiltrati.map((neighbor) => (
-              <li key={neighbor.codiceNeighbor}>
-                <button
-                  type="button"
-                  className="verificati-selezione"
-                  disabled={azioneInCorso}
-                  aria-current={codiceSelezionato === neighbor.codiceNeighbor ? 'true' : undefined}
-                  onClick={() => selezionaNeighbor(neighbor.codiceNeighbor)}
-                >
-                  {neighbor.nome} {neighbor.cognome}
-                  <span>{neighbor.codiceNeighbor}</span>
-                </button>
-              </li>
-            ))}
-            {neighborsFiltrati.length === 0 && (
-              <li className="verificati-nessun-risultato">Nessun Neighbor corrisponde alla ricerca.</li>
-            )}
-          </ul>
+          <TabellaNeighbors
+            neighbors={neighborsFiltrati}
+            codiceSelezionato={codiceSelezionato}
+            azioneInCorso={azioneInCorso}
+            ariaLabel="Neighbor verificati"
+            intestazioneCard={titoloTabella}
+            etichettaStato="Attivo"
+            classeStato="stato-attivo"
+            classePulsanteSelezione="verificati-selezione"
+            etichettaAzione="Disattiva Account"
+            classeAzione="pulsante-pericolo-outline"
+            messaggioVuoto="Nessun Neighbor corrisponde alla ricerca."
+            onSeleziona={selezionaNeighbor}
+          />
 
           <div className="verificati-profilo" aria-live="polite">
-            {!codiceSelezionato && <p>Seleziona un Neighbor per avviare la disattivazione.</p>}
+            {!codiceSelezionato && (
+              <p className="verificati-profilo-placeholder">
+                Seleziona un Neighbor per avviare la disattivazione.
+              </p>
+            )}
             {caricamentoProfilo && <p role="status">Caricamento del profilo…</p>}
             {erroreProfilo && <p className="verificati-errore" role="alert">{erroreProfilo}</p>}
             {profilo && (

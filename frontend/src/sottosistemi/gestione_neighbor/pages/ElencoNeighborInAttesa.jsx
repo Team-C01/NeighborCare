@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import TabellaNeighbors from '../components/TabellaNeighbors.jsx';
 import {
   attivaNeighbor,
   ottieniNeighborsInAttesa,
@@ -31,7 +32,7 @@ function tipoImmagine(base64) {
   return null;
 }
 
-function ElencoNeighborInAttesa() {
+function ElencoNeighborInAttesa({ onConteggioChange }) {
   const [neighbors, setNeighbors] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
   const [erroreElenco, setErroreElenco] = useState('');
@@ -81,6 +82,10 @@ function ElencoNeighborInAttesa() {
       attivo = false;
     };
   }, []);
+
+  useEffect(() => {
+    onConteggioChange?.(neighbors.length);
+  }, [neighbors.length, onConteggioChange]);
 
   useEffect(() => {
     if (!codiceSelezionato) return undefined;
@@ -148,15 +153,17 @@ function ElencoNeighborInAttesa() {
 
   return (
     <section className="elenco-neighbor" aria-labelledby="titolo-neighbor-in-attesa">
-      <h2 id="titolo-neighbor-in-attesa">Neighbor in attesa di verifica</h2>
-      <button
-        className="pulsante-secondario"
-        type="button"
-        disabled={caricamento || azioneInCorso}
-        onClick={caricaNeighbors}
-      >
-        {caricamento ? 'Aggiornamento elenco…' : 'Aggiorna elenco'}
-      </button>
+      <div className="neighbor-sezione-intestazione">
+        <h2 id="titolo-neighbor-in-attesa">Neighbor in attesa di verifica</h2>
+        <button
+          className="pulsante-secondario"
+          type="button"
+          disabled={caricamento || azioneInCorso}
+          onClick={caricaNeighbors}
+        >
+          {caricamento ? 'Aggiornamento elenco…' : 'Aggiorna elenco'}
+        </button>
+      </div>
       {messaggio && (
         <p
           className={erroreAzione ? 'neighbor-messaggio neighbor-messaggio-errore' : 'neighbor-messaggio'}
@@ -176,29 +183,31 @@ function ElencoNeighborInAttesa() {
         </div>
       )}
       {!caricamento && !erroreElenco && neighbors.length === 0 && (
-        <p>Non ci sono Neighbor in attesa di verifica.</p>
+        <p className="neighbor-stato-vuoto">Non ci sono Neighbor in attesa di verifica.</p>
       )}
 
       {!erroreElenco && neighbors.length > 0 && (
         <div className="neighbor-layout">
-          <ul className="neighbor-elenco" aria-label="Neighbor in attesa">
-            {neighbors.map((neighbor) => (
-              <li key={neighbor.codiceNeighbor}>
-                <button
-                  type="button"
-                  className="neighbor-selezione"
-                  disabled={azioneInCorso}
-                  aria-current={codiceSelezionato === neighbor.codiceNeighbor ? 'true' : undefined}
-                  onClick={() => selezionaNeighbor(neighbor.codiceNeighbor)}
-                >
-                  {neighbor.nome} {neighbor.cognome}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <TabellaNeighbors
+            neighbors={neighbors}
+            codiceSelezionato={codiceSelezionato}
+            azioneInCorso={azioneInCorso}
+            ariaLabel="Neighbor in attesa"
+            intestazioneCard={`Richieste in attesa (${neighbors.length})`}
+            etichettaStato="In attesa"
+            classeStato="stato-in-attesa"
+            classePulsanteSelezione="neighbor-selezione"
+            etichettaAzione="Dettagli"
+            classeAzione="pulsante-tabella-dettagli"
+            onSeleziona={selezionaNeighbor}
+          />
 
           <div className="neighbor-profilo" aria-live="polite">
-            {!codiceSelezionato && <p>Seleziona un Neighbor per visualizzarne il profilo.</p>}
+            {!codiceSelezionato && (
+              <p className="neighbor-profilo-placeholder">
+                Seleziona un Neighbor per visualizzarne il profilo.
+              </p>
+            )}
             {caricamentoProfilo && <p role="status">Caricamento del profilo…</p>}
             {erroreProfilo && (
               <div className="neighbor-errore" role="alert">
@@ -217,27 +226,66 @@ function ElencoNeighborInAttesa() {
               </div>
             )}
             {profilo && (
-              <div>
+              <div className="neighbor-dettagli">
                 <h3>{profilo.nome} {profilo.cognome}</h3>
-                <dl>
-                  <div><dt>Codice Neighbor</dt><dd>{profilo.codiceNeighbor}</dd></div>
-                  <div><dt>Data di nascita</dt><dd>{profilo.dataNascita || 'Non indicata'}</dd></div>
-                  <div><dt>Indirizzo</dt><dd>{profilo.indirizzo || 'Non indicato'}</dd></div>
-                  <div><dt>Email</dt><dd>{profilo.email}</dd></div>
-                  <div><dt>Tipo documento</dt><dd>{profilo.tipoDocumento || 'Non indicato'}</dd></div>
-                  <div><dt>Codice documento</dt><dd>{profilo.codiceDocumento || 'Non indicato'}</dd></div>
-                </dl>
-                {immagineDocumento && (
-                  <img
-                    className="neighbor-immagine-documento"
-                    src={`data:${immagineDocumento};base64,${profilo.immagineDocumento}`}
-                    alt={`Documento di identità di ${profilo.nome} ${profilo.cognome}`}
-                  />
-                )}
-                {profilo.immagineDocumento && !immagineDocumento && (
-                  <p role="status">Anteprima del documento non disponibile nel formato ricevuto.</p>
-                )}
-                {!profilo.immagineDocumento && <p>Immagine del documento non disponibile.</p>}
+
+                <div className="neighbor-dettagli-griglia">
+                  <div className="neighbor-dettaglio-campo">
+                    <span className="neighbor-dettaglio-etichetta">Codice Neighbor</span>
+                    <div className="neighbor-dettaglio-valore">{profilo.codiceNeighbor}</div>
+                  </div>
+
+                  <div className="neighbor-dettaglio-campo">
+                    <span className="neighbor-dettaglio-etichetta">Data di nascita</span>
+                    <div className="neighbor-dettaglio-valore">
+                      {profilo.dataNascita || 'Non indicata'}
+                    </div>
+                  </div>
+
+                  <div className="neighbor-dettaglio-campo">
+                    <span className="neighbor-dettaglio-etichetta">Indirizzo</span>
+                    <div className="neighbor-dettaglio-valore">
+                      {profilo.indirizzo || 'Non indicato'}
+                    </div>
+                  </div>
+
+                  <div className="neighbor-dettaglio-campo">
+                    <span className="neighbor-dettaglio-etichetta">Email</span>
+                    <div className="neighbor-dettaglio-valore">{profilo.email}</div>
+                  </div>
+
+                  <div className="neighbor-dettaglio-campo">
+                    <span className="neighbor-dettaglio-etichetta">Tipo documento</span>
+                    <div className="neighbor-dettaglio-valore">
+                      {profilo.tipoDocumento || 'Non indicato'}
+                    </div>
+                  </div>
+
+                  <div className="neighbor-dettaglio-campo">
+                    <span className="neighbor-dettaglio-etichetta">Codice documento</span>
+                    <div className="neighbor-dettaglio-valore">
+                      {profilo.codiceDocumento || 'Non indicato'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="neighbor-documento-container">
+                  {immagineDocumento && (
+                    <img
+                      className="neighbor-immagine-documento"
+                      src={`data:${immagineDocumento};base64,${profilo.immagineDocumento}`}
+                      alt={`Documento di identità di ${profilo.nome} ${profilo.cognome}`}
+                    />
+                  )}
+                  {profilo.immagineDocumento && !immagineDocumento && (
+                    <p role="status">
+                      Anteprima del documento non disponibile nel formato ricevuto.
+                    </p>
+                  )}
+                  {!profilo.immagineDocumento && (
+                    <p>Immagine del documento non disponibile.</p>
+                  )}
+                </div>
 
                 {!azioneConferma && (
                   <div className="neighbor-azioni">
@@ -249,7 +297,7 @@ function ElencoNeighborInAttesa() {
                       Verifica Neighbor
                     </button>
                     <button
-                      className="pulsante-secondario"
+                      className="pulsante-pericolo-outline"
                       type="button"
                       onClick={() => setAzioneConferma('rifiuta')}
                     >
