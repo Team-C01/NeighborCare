@@ -17,5 +17,5 @@ public interface NeighborDAO {
     Optional<Neighbor> trovaVerificatoPerCodiceEComunita(String codiceNeighbor, Integer idComunita);
     boolean aggiornaStato(String codiceNeighbor, StatoNeighbor stato);
     boolean aggiornaStatoInAttesa(String codiceNeighbor, Integer idComunita, StatoNeighbor stato);
-    boolean disattiva(String codiceNeighbor, Integer idComunita, String motivoDisattivazione);
+    boolean disattiva(String codiceNeighbor, String motivoDisattivazione);
 }

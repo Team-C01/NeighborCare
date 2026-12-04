@@ -114,9 +114,11 @@ public class NeighborService {
             throw new IllegalStateException("Id utente Neighbor non disponibile");
         }
         Neighbor neighbor = neighborDAO.trovaPerIdUtenteConLock(selezionato.getIdUtente())
-            .filter(bloccato -> Objects.equals(idComunita, bloccato.getIdComunita())
-                && Objects.equals(codiceNeighbor, bloccato.getCodiceNeighbor()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Neighbor non trovato"));
+        if (!Objects.equals(idComunita, neighbor.getIdComunita())
+            || !Objects.equals(codiceNeighbor, neighbor.getCodiceNeighbor())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Neighbor non trovato");
+        }
 
         if (neighbor.getStatoNeighbor() != StatoNeighbor.VERIFICATO) {
             throw new ResponseStatusException(
@@ -136,7 +138,7 @@ public class NeighborService {
         if (noteNormalizzate != null) {
             motivazione += " - " + noteNormalizzate;
         }
-        if (!neighborDAO.disattiva(codiceNeighbor, idComunita, motivazione)) {
+        if (!neighborDAO.disattiva(codiceNeighbor, motivazione)) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Impossibile aggiornare lo stato del Neighbor"

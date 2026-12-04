@@ -140,13 +140,12 @@ public class NeighborDAOImpl implements NeighborDAO {
     }
 
     @Override
-    public boolean disattiva(String codiceNeighbor, Integer idComunita, String motivoDisattivazione) {
+    public boolean disattiva(String codiceNeighbor, String motivoDisattivazione) {
         return jdbcTemplate.update(
-            "UPDATE neighbor SET stato_neighbor = ?, motivo_disattivazione = ? WHERE codice_neighbor = ? AND id_comunita = ? AND stato_neighbor = ?",
+            "UPDATE neighbor SET stato_neighbor = ?, motivo_disattivazione = ? WHERE codice_neighbor = ? AND stato_neighbor = ?",
             StatoNeighbor.DISATTIVATO.name(),
             motivoDisattivazione,
             codiceNeighbor,
-            idComunita,
             StatoNeighbor.VERIFICATO.name()
         ) == 1;
     }
