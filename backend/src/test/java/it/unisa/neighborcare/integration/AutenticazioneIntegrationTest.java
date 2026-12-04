@@ -189,6 +189,10 @@ class AutenticazioneIntegrationTest {
         HttpResponse<String> me = richiesta("GET", "/api/auth/me", null, null, null);
         assertEquals(401, me.statusCode());
 
+        HttpResponse<String> bachecaSenzaSessione =
+                richiesta("GET", "/api/richieste/comunita", null, null, null);
+        assertEquals(401, bachecaSenzaSessione.statusCode());
+
         String csrf = tokenCsrf();
         HttpResponse<String> logoutSenzaCsrf =
                 richiesta("POST", "/api/auth/logout", null, null, null);

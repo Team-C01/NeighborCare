@@ -2,6 +2,7 @@ package it.unisa.neighborcare.unit.gestione_richieste;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -136,6 +137,8 @@ class RichiestaPresaInCaricoTest {
         assertEquals(ID_BENEFICIARIO, notifica.getValue().getIdDestinatario());
         assertEquals("Richiesta accettata da NomeNeighbor", notifica.getValue().getTitolo());
         assertEquals("La tua richiesta è stata accettata", notifica.getValue().getTesto());
+        assertEquals(StatoRichiesta.ACCETTATA, richiesta.getStato());
+        assertEquals(ID_NEIGHBOR, richiesta.getIdNeighbor());
     }
 
     @Test
@@ -149,6 +152,8 @@ class RichiestaPresaInCaricoTest {
 
         verify(richiestaDAO, never()).assegnaNeighbor(any(), any());
         verify(notificaService, never()).creaNotifica(any(Notifica.class));
+        assertEquals(StatoRichiesta.IN_ATTESA, richiesta.getStato());
+        assertNull(richiesta.getIdNeighbor());
     }
 
     @Test
@@ -161,6 +166,8 @@ class RichiestaPresaInCaricoTest {
         );
 
         verify(notificaService, never()).creaNotifica(any(Notifica.class));
+        assertEquals(StatoRichiesta.IN_ATTESA, richiesta.getStato());
+        assertNull(richiesta.getIdNeighbor());
     }
 
     @Test
