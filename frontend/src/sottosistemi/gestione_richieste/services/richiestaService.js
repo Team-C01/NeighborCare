@@ -27,6 +27,10 @@ export function ottieniDettagliParziali(idRichiesta) {
   return inviaRichiestaApi(`/richieste/${encodeURIComponent(idRichiesta)}/dettagli`);
 }
 
+export function ottieniDettagliCompleti(idRichiesta) {
+  return inviaRichiestaApi(`/richieste/${encodeURIComponent(idRichiesta)}/dettagli-completi`);
+}
+
 export function accettaRichiesta(idRichiesta) {
   return inviaRichiestaApi(`/richieste/${encodeURIComponent(idRichiesta)}/accetta`, {
     method: 'POST',

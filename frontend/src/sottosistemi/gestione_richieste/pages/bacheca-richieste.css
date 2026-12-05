@@ -3,94 +3,636 @@
   box-sizing: border-box;
   font-size: 1rem;
   line-height: 1.5;
+  display: grid;
+  gap: 1rem;
+}
+
+.contenuto-dashboard .bacheca-richieste--chat {
+  display: flex;
+  height: calc(100dvh - 6.65rem);
+  min-height: 0;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.bacheca-richieste--chat > .bacheca-intestazione {
+  flex: 0 0 auto;
+}
+
+.bacheca-richieste--chat > .chat-richiesta {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.bacheca-richieste--chat {
+  animation: comparsa-pagina 200ms ease-out both;
+}
+
+.bacheca-sezione-assegnate,
+.bacheca-sezione-disponibili,
+.bacheca-dettaglio {
+  animation: comparsa-pagina 200ms ease-out both;
+}
+
+.bacheca-intestazione {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.bacheca-barra-titolo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bacheca-pulsante-indietro {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #0b2c4d;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bacheca-pulsante-indietro:hover {
+  background: #e7f0e9;
+}
+
+.bacheca-intestazione .etichetta {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #157f4b;
 }
 
 .bacheca-richieste h1 {
   max-width: none;
-  margin: 0.75rem 0 1.25rem;
-  font-size: clamp(2rem, 5vw, 3rem);
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0b2c4d;
+  line-height: 1.2;
+}
+
+.bacheca-sottotitolo {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  color: #53645d;
 }
 
 .bacheca-richieste h2 {
-  margin-top: 0;
-  font-size: 1.5rem;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0b2c4d;
 }
 
-.bacheca-posizione,
-.bacheca-dettaglio {
-  margin-top: 1rem;
-  padding: clamp(1rem, 4vw, 1.5rem);
-  border: 1px solid #66776f;
-  border-radius: 0.75rem;
+.bacheca-sezione-assegnate,
+.bacheca-sezione-disponibili {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bacheca-sezione-titolo,
+.bacheca-elenco-intestazione {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bacheca-conteggio {
+  min-width: 1.65rem;
+  height: 1.65rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #157f4b;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+}
+
+.bacheca-stato-vuoto {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border: 1px dashed #dce5df;
+  border-radius: 0.9rem;
   background: #fff;
+  color: #53645d;
+  font-size: 0.92rem;
 }
 
+.bacheca-elenco-assegnate,
 .bacheca-elenco {
   display: grid;
   gap: 0.75rem;
-  margin: 1rem 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.bacheca-elenco li {
+.bacheca-card-assegnata,
+.bacheca-card-disponibile {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.1rem 1.15rem 0.85rem;
+  border: 1.5px solid #157f4b;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 0.25rem 1rem rgb(11 44 77 / 6%);
+}
+
+.bacheca-card-assegnata-testa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bacheca-codice-testo {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #6b7b73;
+}
+
+.bacheca-badge-stato {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  background: #dce8ff;
+  color: #0b2c4d;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.bacheca-pulsante-dettagli--verde {
+  color: #157f4b;
+}
+
+.bacheca-posizione {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  border: 1.5px dashed #157f4b;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.bacheca-posizione-testo {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.bacheca-icona-posizione {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  background: #e7f0e9;
+  color: #157f4b;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.bacheca-posizione-titolo {
+  margin: 0;
+  font-weight: 700;
+  color: #0b2c4d;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.bacheca-posizione-nota {
+  margin: 0.25rem 0 0;
+  color: #53645d;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.bacheca-pulsante-pieno {
+  width: 100%;
+}
+
+.bacheca-pulsante-aggiorna {
+  width: 2.35rem;
+  height: 2.35rem;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dce5df;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b2c4d;
+  cursor: pointer;
+}
+
+.bacheca-pulsante-aggiorna:hover:not(:disabled) {
+  background: #e7f0e9;
+  border-color: #157f4b;
+  color: #157f4b;
+}
+
+.bacheca-icona-aggiorna--attiva {
+  animation: bacheca-rotazione 0.9s linear infinite;
+}
+
+@keyframes bacheca-rotazione {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bacheca-riepilogo-titolo {
+  display: block;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #0b2c4d;
+}
+
+.bacheca-riepilogo-compatto {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.bacheca-riepilogo-compatto .bacheca-dettaglio-meta {
+  padding: 0;
+  border: 0;
+}
+
+.bacheca-riepilogo-compatto .bacheca-riepilogo-titolo {
+  font-size: 1rem;
+}
+
+.bacheca-beneficiario-riga--compatto {
+  gap: 0.5rem;
+}
+
+.bacheca-beneficiario-riga--compatto .bacheca-beneficiario-nome {
+  font-size: 0.88rem;
+}
+
+.bacheca-fasce {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.65rem;
+  background: #f5f7f4;
+}
+
+.bacheca-fascia-riga {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.86rem;
+}
+
+.bacheca-fascia-etichetta {
+  font-weight: 700;
+  color: #157f4b;
+  flex-shrink: 0;
+}
+
+.bacheca-fascia-valore {
+  color: #0b2c4d;
+  font-weight: 600;
+  text-align: right;
+}
+
+.bacheca-fasce--compatto {
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.bacheca-fasce--compatto .bacheca-fascia-riga {
+  display: grid;
+  justify-content: start;
+  gap: 0.1rem;
+  font-size: 0.78rem;
+}
+
+.bacheca-fasce--compatto .bacheca-fascia-valore {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.bacheca-tappa-segnaposto {
+  color: #6b7b73;
+  font-weight: 500;
+  font-style: italic;
+}
+
+.bacheca-card-disponibile-testa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bacheca-card-disponibile-testa strong {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #0b2c4d;
+}
+
+.bacheca-pill-tipologia,
+.bacheca-pill-codice {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: #eef2ef;
+  color: #53645d;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.bacheca-card-disponibile-piede {
+  padding-top: 0.65rem;
+  border-top: 1px solid #eef2ef;
+}
+
+.bacheca-pulsante-dettagli {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+  border: 0;
+  background: transparent;
+  color: #0b2c4d;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bacheca-pulsante-dettagli::after {
+  content: '→';
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.bacheca-pulsante-dettagli:hover:not(:disabled) {
+  color: #157f4b;
+}
+
+.bacheca-dettaglio {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.bacheca-scheda-dettaglio {
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem;
+  border: 1px solid #dce5df;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 0.25rem 1rem rgb(11 44 77 / 6%);
+}
+
+.bacheca-dettaglio-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid #66776f;
-  border-radius: 0.5rem;
-  background: #fff;
-}
-
-.bacheca-elenco li > div {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.bacheca-dettaglio dl {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.bacheca-dettaglio dl > div {
-  display: grid;
-  grid-template-columns: minmax(10rem, 0.75fr) minmax(0, 1.25fr);
   gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #eef2ef;
 }
 
-.bacheca-dettaglio dt {
-  font-weight: 700;
-}
-
-.bacheca-dettaglio dd {
-  min-width: 0;
+.bacheca-fascia-oraria {
   margin: 0;
+  font-size: 0.85rem;
+  color: #53645d;
+}
+
+.bacheca-beneficiario-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #eef2ef;
+}
+
+.bacheca-beneficiario-riga {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.bacheca-avatar-beneficiario {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  background: #0b2c4d;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.bacheca-avatar-beneficiario--piccolo {
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 0.8rem;
+}
+
+.bacheca-beneficiario-nome {
+  display: block;
+  color: #0b2c4d;
+  font-size: 1rem;
+}
+
+.bacheca-beneficiario-codice {
+  display: block;
+  font-size: 0.8rem;
+  color: #53645d;
+}
+
+.bacheca-dettaglio-corpo {
+  display: grid;
+  gap: 0.35rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #eef2ef;
+}
+
+.bacheca-dettaglio-tipologia {
+  color: #0b2c4d;
+  font-size: 1.05rem;
+}
+
+.bacheca-dettaglio-descrizione {
+  margin: 0;
+  color: #20332d;
+  font-size: 0.92rem;
+}
+
+.bacheca-percorso {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.bacheca-tappa {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.bacheca-pallino-ritiro {
+  position: relative;
+  z-index: 1;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: #157f4b;
+  flex-shrink: 0;
+}
+
+.bacheca-quadrato-consegna {
+  position: relative;
+  z-index: 1;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.35rem;
+  border-radius: 0.12rem;
+  background: #0b2c4d;
+  flex-shrink: 0;
+}
+
+.bacheca-linea-percorso {
+  position: absolute;
+  top: 0.675rem;
+  bottom: -0.875rem;
+  left: 0.3rem;
+  z-index: 0;
+  width: 0;
+  border-left: 2px dashed #c4d1c9;
+}
+
+.bacheca-tappa-etichetta {
+  display: block;
+  font-size: 0.78rem;
+  color: #53645d;
+}
+
+.bacheca-tappa-valore {
+  display: block;
+  font-size: 0.95rem;
+  color: #0b2c4d;
   overflow-wrap: anywhere;
 }
 
-.bacheca-azioni {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1rem;
+.bacheca-spoiler-contenitore {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
 }
 
-.bacheca-messaggio {
-  padding: 0.75rem;
-  border: 1px solid #245f45;
+.bacheca-spoiler {
+  width: 2.35rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.28rem;
+  background: repeating-linear-gradient(
+    -45deg,
+    #b7c4bd,
+    #b7c4bd 4px,
+    #c9d4ce 4px,
+    #c9d4ce 8px
+  );
+  cursor: pointer;
+}
+
+.bacheca-spoiler-tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.45rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.4rem 0.65rem;
   border-radius: 0.5rem;
-  color: #174630;
-  background: #e7f0e9;
-  font-weight: 700;
+  background: #0b2c4d;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 0.35rem 0.9rem rgb(11 44 77 / 22%);
+  pointer-events: none;
 }
 
-@media (max-width: 40rem) {
-  .bacheca-dettaglio dl > div {
-    grid-template-columns: 1fr;
-    gap: 0.15rem;
+.bacheca-spoiler-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #0b2c4d;
+}
+
+.bacheca-azioni {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.bacheca-azioni--priorita-positiva {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.bacheca-azioni--priorita-positiva .pulsante-primario {
+  min-width: 0;
+  padding-inline: 0.55rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.bacheca-pulsante-con-icona {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bacheca-richieste--chat,
+  .bacheca-sezione-assegnate,
+  .bacheca-sezione-disponibili,
+  .bacheca-dettaglio {
+    animation: none;
   }
 }

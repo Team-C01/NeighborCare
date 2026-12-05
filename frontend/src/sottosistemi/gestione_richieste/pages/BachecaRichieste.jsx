@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   accettaRichiesta,
+  ottieniDettagliCompleti,
   ottieniDettagliParziali,
   ottieniRichiesteAssegnate,
   ottieniRichiesteDisponibili,
 } from '../services/richiestaService.js';
 import ChatRichiesta from '../../gestione_comunicazione/pages/ChatRichiesta.jsx';
+import { inizialiPersona } from '../../../utilities/iniziali.js';
 import './bacheca-richieste.css';
 
 const CODICE_PERMESSO_NEGATO = 1;
@@ -46,7 +48,220 @@ function orario(valore) {
     : data.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-function BachecaRichieste({ identita }) {
+function formattaData(valore) {
+  if (!valore) return '';
+  const data = new Date(valore);
+  return Number.isNaN(data.getTime())
+    ? String(valore)
+    : data.toLocaleDateString('it-IT');
+}
+
+function formattaOra(valore) {
+  if (!valore) return '';
+  const data = new Date(valore);
+  return Number.isNaN(data.getTime())
+    ? String(valore)
+    : data.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formattaFascia(dataRiferimento, inizio, fine) {
+  const giorno = formattaData(dataRiferimento || inizio || fine);
+  const oraInizio = formattaOra(inizio);
+  const oraFine = formattaOra(fine);
+  const fascia = oraInizio && oraFine
+    ? `${oraInizio} – ${oraFine}`
+    : (oraInizio || oraFine);
+
+  if (giorno && fascia) return `${giorno} • ${fascia}`;
+  return giorno || fascia || 'Non indicato';
+}
+
+/**
+ * Rettangolo in stile spoiler per indicare il numero civico oscurato prima dell'accettazione.
+ */
+function CivicoOscurato() {
+  const [aperto, setAperto] = useState(false);
+
+  return (
+    <span className="bacheca-spoiler-contenitore">
+      <button
+        type="button"
+        className="bacheca-spoiler"
+        aria-label="Numero civico oscurato prima dell’accettazione"
+        aria-expanded={aperto}
+        onClick={() => setAperto(true)}
+        onMouseEnter={() => setAperto(true)}
+        onMouseLeave={() => setAperto(false)}
+        onFocus={() => setAperto(true)}
+        onBlur={() => setAperto(false)}
+      />
+      {aperto && (
+        <span className="bacheca-spoiler-tooltip" role="tooltip">
+          Dati oscurati
+          <br />
+          prima dell’accettazione
+        </span>
+      )}
+    </span>
+  );
+}
+
+function IndirizzoTappa({ indirizzo, oscuraCivico }) {
+  if (!indirizzo) {
+    return <span className="bacheca-tappa-segnaposto">Disponibile nei dettagli</span>;
+  }
+  if (!oscuraCivico) {
+    return indirizzo;
+  }
+  const parti = indirizzo.split(/civico oscurato/i);
+  if (parti.length > 1) {
+    return parti.map((parte, indice) => (
+      <span key={indice}>
+        {parte}
+        {indice < parti.length - 1 && <CivicoOscurato />}
+      </span>
+    ));
+  }
+  return (
+    <>
+      {indirizzo}
+      {' '}
+      <CivicoOscurato />
+    </>
+  );
+}
+
+/**
+ * Mostra il percorso ritiro -> consegna con indicatori visivi coerenti.
+ */
+function PercorsoRichiesta({ luogoRitiro, luogoConsegna, oscuraCivico = false }) {
+  return (
+    <div className="bacheca-percorso">
+      <div className="bacheca-tappa">
+        <span className="bacheca-pallino-ritiro" aria-hidden="true" />
+        <div className="bacheca-linea-percorso" aria-hidden="true" />
+        <div>
+          <span className="bacheca-tappa-etichetta">Da (Ritiro)</span>
+          <strong className="bacheca-tappa-valore">
+            <IndirizzoTappa indirizzo={luogoRitiro} oscuraCivico={oscuraCivico} />
+          </strong>
+        </div>
+      </div>
+      <div className="bacheca-tappa">
+        <span className="bacheca-quadrato-consegna" aria-hidden="true" />
+        <div>
+          <span className="bacheca-tappa-etichetta">A (Consegna)</span>
+          <strong className="bacheca-tappa-valore">
+            <IndirizzoTappa indirizzo={luogoConsegna} oscuraCivico={oscuraCivico} />
+          </strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FasceRichiesta({ richiesta, compatta = false }) {
+  return (
+    <div className={compatta ? 'bacheca-fasce bacheca-fasce--compatto' : 'bacheca-fasce'}>
+      <div className="bacheca-fascia-riga">
+        <span className="bacheca-fascia-etichetta">Ritiro</span>
+        <span className="bacheca-fascia-valore">
+          {formattaFascia(richiesta.dataRitiro, richiesta.inizioFasciaRitiro, richiesta.fineFasciaRitiro)}
+        </span>
+      </div>
+      <div className="bacheca-fascia-riga">
+        <span className="bacheca-fascia-etichetta">Consegna</span>
+        <span className="bacheca-fascia-valore">
+          {formattaFascia(richiesta.dataConsegna, richiesta.inizioFasciaConsegna, richiesta.fineFasciaConsegna)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Mostra i dati riepilogativi di una richiesta in modo uniforme tra bacheca e dettagli.
+ */
+function ContenutoRiepilogoRichiesta({
+  richiesta,
+  oscuraCivico = true,
+  mostraStato = false,
+  mostraBeneficiario = false,
+  compatto = false,
+}) {
+  if (compatto) {
+    return (
+      <div className="bacheca-riepilogo-compatto">
+        <div className="bacheca-dettaglio-meta">
+          <span className="bacheca-pill-codice">{richiesta.codiceRichiesta}</span>
+          {mostraStato && richiesta.stato && (
+            <span className="bacheca-badge-stato">{richiesta.stato}</span>
+          )}
+        </div>
+        {richiesta.tipologiaCommissione && (
+          <strong className="bacheca-riepilogo-titolo">{richiesta.tipologiaCommissione}</strong>
+        )}
+        {mostraBeneficiario && richiesta.nomeBeneficiario && (
+          <div className="bacheca-beneficiario-riga bacheca-beneficiario-riga--compatto">
+            <span className="bacheca-avatar-beneficiario bacheca-avatar-beneficiario--piccolo" aria-hidden="true">
+              {inizialiPersona(
+                richiesta.nomeBeneficiario,
+                richiesta.cognomeBeneficiario,
+                'B',
+              )}
+            </span>
+            <strong className="bacheca-beneficiario-nome">
+              {richiesta.nomeBeneficiario} {richiesta.cognomeBeneficiario}
+            </strong>
+          </div>
+        )}
+        <FasceRichiesta richiesta={richiesta} compatta />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="bacheca-dettaglio-meta">
+        <span className="bacheca-pill-codice">{richiesta.codiceRichiesta}</span>
+        {mostraStato && richiesta.stato && (
+          <span className="bacheca-badge-stato">{richiesta.stato}</span>
+        )}
+      </div>
+      {mostraBeneficiario && richiesta.nomeBeneficiario && (
+        <div className="bacheca-beneficiario-riga">
+          <span className="bacheca-avatar-beneficiario bacheca-avatar-beneficiario--piccolo" aria-hidden="true">
+            {inizialiPersona(
+              richiesta.nomeBeneficiario,
+              richiesta.cognomeBeneficiario,
+              'B',
+            )}
+          </span>
+          <div>
+            <strong className="bacheca-beneficiario-nome">
+              {richiesta.nomeBeneficiario} {richiesta.cognomeBeneficiario}
+            </strong>
+            <span className="bacheca-beneficiario-codice">Beneficiario</span>
+          </div>
+        </div>
+      )}
+      {richiesta.tipologiaCommissione && (
+        <strong className="bacheca-riepilogo-titolo">{richiesta.tipologiaCommissione}</strong>
+      )}
+      {richiesta.descrizione && (
+        <p className="bacheca-dettaglio-descrizione">{richiesta.descrizione}</p>
+      )}
+      <FasceRichiesta richiesta={richiesta} />
+      <PercorsoRichiesta
+        luogoRitiro={richiesta.luogoRitiro}
+        luogoConsegna={richiesta.luogoConsegna}
+        oscuraCivico={oscuraCivico}
+      />
+    </>
+  );
+}
+
+function BachecaRichieste({ identita, sezione = 'tutte', onTornaDashboard }) {
   const [posizioneDisponibile, setPosizioneDisponibile] = useState(false);
   const [verificaPosizioneInCorso, setVerificaPosizioneInCorso] = useState(false);
   const [errorePosizione, setErrorePosizione] = useState('');
@@ -69,11 +284,52 @@ function BachecaRichieste({ identita }) {
   const [erroreAssegnate, setErroreAssegnate] = useState('');
   const [richiestaChat, setRichiestaChat] = useState(null);
 
+  const [appenaAccettata, setAppenaAccettata] = useState(false);
+  const [mostraAvvisoAccettazione, setMostraAvvisoAccettazione] = useState(false);
+  const [messaggioInUscita, setMessaggioInUscita] = useState(false);
+  const [avvisoAccettazioneInUscita, setAvvisoAccettazioneInUscita] = useState(false);
+
+  useEffect(() => {
+    if (!messaggio) return undefined;
+    const timerUscita = window.setTimeout(() => setMessaggioInUscita(true), 4800);
+    const timerRimozione = window.setTimeout(() => setMessaggio(''), 5000);
+    return () => {
+      window.clearTimeout(timerUscita);
+      window.clearTimeout(timerRimozione);
+    };
+  }, [messaggio]);
+
+  useEffect(() => {
+    if (!mostraAvvisoAccettazione) return undefined;
+    const timerUscita = window.setTimeout(() => setAvvisoAccettazioneInUscita(true), 4800);
+    const timerRimozione = window.setTimeout(() => setMostraAvvisoAccettazione(false), 5000);
+    return () => {
+      window.clearTimeout(timerUscita);
+      window.clearTimeout(timerRimozione);
+    };
+  }, [mostraAvvisoAccettazione]);
+
+  function mostraMessaggio(testo) {
+    setMessaggioInUscita(false);
+    setMessaggio(testo);
+  }
+
   useEffect(() => {
     let attivo = true;
     ottieniRichiesteAssegnate()
-      .then((elenco) => {
-        if (attivo) setRichiesteAssegnate(elenco);
+      .then(async (elenco) => {
+        const arricchite = await Promise.all(
+          elenco.map(async (item) => {
+            if (item.luogoRitiro || item.tipologiaCommissione) return item;
+            try {
+              const completi = await ottieniDettagliCompleti(item.idRichiesta);
+              return { ...item, ...completi };
+            } catch {
+              return item;
+            }
+          }),
+        );
+        if (attivo) setRichiesteAssegnate(arricchite);
       })
       .catch((errore) => {
         if (attivo) setErroreAssegnate(messaggioErrore(errore, 'caricare le richieste assegnate'));
@@ -92,8 +348,19 @@ function BachecaRichieste({ identita }) {
     setCaricamentoElenco(true);
     setErroreElenco('');
     ottieniRichiesteDisponibili()
-      .then((elenco) => {
-        if (attivo) setRichieste(elenco);
+      .then(async (elenco) => {
+        const arricchite = await Promise.all(
+          elenco.map(async (item) => {
+            if (item.luogoRitiro || item.luogoConsegna) return item;
+            try {
+              const parziali = await ottieniDettagliParziali(item.idRichiesta);
+              return { ...item, ...parziali };
+            } catch {
+              return item;
+            }
+          }),
+        );
+        if (attivo) setRichieste(arricchite);
       })
       .catch((errore) => {
         if (attivo) setErroreElenco(messaggioErrore(errore, 'caricare le richieste'));
@@ -147,20 +414,22 @@ function BachecaRichieste({ identita }) {
   async function apriDettagli(idRichiesta) {
     if (!posizioneDisponibile) return;
     setIdSelezionato(idRichiesta);
+    setAppenaAccettata(false);
+    setMostraAvvisoAccettazione(false);
     setSchermata('parziali');
     setDettagliParziali(null);
     setDettagliCompleti(null);
     setCaricamentoDettagli(true);
     setErroreDettagli('');
     setErroreAccettazione(false);
-    setMessaggio('');
+    mostraMessaggio('');
     try {
       const dettagli = await ottieniDettagliParziali(idRichiesta);
       setDettagliParziali(dettagli);
     } catch (errore) {
       if (errore?.status === 404 || errore?.status === 409) {
         setSchermata('bacheca');
-        setMessaggio('La richiesta non è più disponibile. Elenco aggiornato.');
+        mostraMessaggio('La richiesta non è più disponibile. Elenco aggiornato.');
         setTentativoElenco((tentativo) => tentativo + 1);
       } else {
         setErroreDettagli(messaggioErrore(errore, 'caricare i dettagli'));
@@ -178,6 +447,8 @@ function BachecaRichieste({ identita }) {
     setErroreDettagli('');
     setErroreAccettazione(false);
     setAzioneInCorso(false);
+    setMostraAvvisoAccettazione(false);
+    setAvvisoAccettazioneInUscita(false);
     setTentativoElenco((tentativo) => tentativo + 1);
   }
 
@@ -189,12 +460,15 @@ function BachecaRichieste({ identita }) {
     try {
       const risultato = await accettaRichiesta(idSelezionato);
       setDettagliCompleti(risultato);
+      setAppenaAccettata(true);
+      setAvvisoAccettazioneInUscita(false);
+      setMostraAvvisoAccettazione(true);
       setDettagliParziali(null);
       setSchermata('completi');
     } catch (errore) {
       if (errore?.status === 404 || errore?.status === 409) {
         tornaAllaBacheca();
-        setMessaggio('La richiesta non è più disponibile. È stata rimossa dalla bacheca.');
+        mostraMessaggio('La richiesta non è più disponibile. È stata rimossa dalla bacheca.');
       } else {
         setErroreAccettazione(true);
         setErroreDettagli(
@@ -208,42 +482,99 @@ function BachecaRichieste({ identita }) {
     }
   }
 
+  const mostraAssegnate = sezione === 'tutte' || sezione === 'assegnate';
+  const mostraDisponibili = sezione === 'tutte' || sezione === 'disponibili';
+  const dettagliChat = dettagliCompleti?.codiceRichiesta === richiestaChat?.codiceRichiesta
+    ? dettagliCompleti
+    : null;
+
   return (
     <section
-      className="bacheca-richieste"
+      className={schermata === 'chat'
+        ? 'bacheca-richieste bacheca-richieste--chat'
+        : 'bacheca-richieste'}
       id="bacheca-richieste"
       aria-labelledby="titolo-bacheca-richieste"
     >
-      <p className="etichetta">Neighbor</p>
-      <h1 id="titolo-bacheca-richieste">Bacheca richieste</h1>
+      <header className="bacheca-intestazione">
+        {!onTornaDashboard && <p className="etichetta">Neighbor</p>}
+        <div className="bacheca-barra-titolo">
+          {onTornaDashboard && (
+            <button
+              type="button"
+              className="bacheca-pulsante-indietro"
+              aria-label="Torna alla Dashboard"
+              onClick={onTornaDashboard}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+          )}
+          <h1 id="titolo-bacheca-richieste">
+            {sezione === 'assegnate' ? 'Richieste in Carico' : 'Bacheca Richieste'}
+          </h1>
+        </div>
+        {(identita?.nome || onTornaDashboard) && (
+          <p className="bacheca-sottotitolo">
+            {sezione === 'assegnate'
+              ? 'Le richieste che hai accettato'
+              : 'Richieste compatibili nella tua comunità'}
+          </p>
+        )}
+      </header>
 
-      {schermata === 'bacheca' && (
-        <section className="bacheca-dettaglio" aria-labelledby="titolo-richieste-assegnate">
-          <h2 id="titolo-richieste-assegnate">Le tue richieste</h2>
+      {schermata === 'bacheca' && mostraAssegnate && (
+        <section className="bacheca-sezione-assegnate" aria-labelledby="titolo-richieste-assegnate">
+          <div className="bacheca-sezione-titolo">
+            <h2 id="titolo-richieste-assegnate">
+              {sezione === 'assegnate' ? 'Richieste accettate' : 'Le tue richieste'}
+            </h2>
+            {richiesteAssegnate.length > 0 && (
+              <span className="bacheca-conteggio">{richiesteAssegnate.length}</span>
+            )}
+          </div>
           {erroreAssegnate && <p className="messaggio-errore" role="alert">{erroreAssegnate}</p>}
-          {caricamentoAssegnate && <p role="status">Caricamento delle richieste assegnate…</p>}
+          {caricamentoAssegnate && <p className="bacheca-stato-vuoto" role="status">Caricamento delle richieste assegnate…</p>}
           {!caricamentoAssegnate && !erroreAssegnate && richiesteAssegnate.length === 0 && (
-            <p>Non hai richieste assegnate.</p>
+            <p className="bacheca-stato-vuoto">Non hai richieste assegnate.</p>
           )}
           {richiesteAssegnate.length > 0 && (
-            <ul className="bacheca-elenco" aria-label="Richieste assegnate">
+            <ul className="bacheca-elenco-assegnate" aria-label="Richieste assegnate">
               {richiesteAssegnate.map((richiesta) => (
-                <li key={richiesta.idRichiesta}>
-                  <div>
-                    <strong>{richiesta.codiceRichiesta}</strong>
-                    <span>{richiesta.stato}</span>
+                <li className="bacheca-card-assegnata" key={richiesta.idRichiesta}>
+                  <ContenutoRiepilogoRichiesta
+                    richiesta={richiesta}
+                    mostraStato
+                    mostraBeneficiario
+                    compatto
+                  />
+                  <div className="bacheca-card-disponibile-piede">
+                    <button
+                      className="bacheca-pulsante-dettagli bacheca-pulsante-dettagli--verde"
+                      type="button"
+                      onClick={async () => {
+                        setIdSelezionato(richiesta.idRichiesta);
+                        setAppenaAccettata(false);
+                        setMostraAvvisoAccettazione(false);
+                        if (richiesta.luogoRitiro && richiesta.nomeBeneficiario) {
+                          setDettagliCompleti(richiesta);
+                          setSchermata('completi');
+                          return;
+                        }
+                        try {
+                          const completi = await ottieniDettagliCompleti(richiesta.idRichiesta);
+                          setDettagliCompleti(completi);
+                          setSchermata('completi');
+                        } catch {
+                          setRichiestaChat(richiesta);
+                          setSchermata('chat');
+                        }
+                      }}
+                    >
+                      Apri dettagli completi
+                    </button>
                   </div>
-                  <button
-                    className="pulsante-secondario"
-                    type="button"
-                    onClick={() => {
-                      setIdSelezionato(richiesta.idRichiesta);
-                      setRichiestaChat(richiesta);
-                      setSchermata('chat');
-                    }}
-                  >
-                    Apri chat
-                  </button>
                 </li>
               ))}
             </ul>
@@ -251,15 +582,29 @@ function BachecaRichieste({ identita }) {
         </section>
       )}
 
-      {!posizioneDisponibile && schermata === 'bacheca' && (
+      {!posizioneDisponibile && schermata === 'bacheca' && mostraDisponibili && (
         <div className="bacheca-posizione">
-          <p>Attiva la geolocalizzazione per accedere alle richieste della tua comunità.</p>
-          <p>La posizione serve solo a verificare il permesso e non viene inviata al sistema.</p>
+          <div className="bacheca-posizione-testo">
+            <span className="bacheca-icona-posizione" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z" />
+                <circle cx="12" cy="11" r="2.2" />
+              </svg>
+            </span>
+            <div>
+              <p className="bacheca-posizione-titolo">
+                Attiva la geolocalizzazione per visualizzare le richieste disponibili
+              </p>
+              <p className="bacheca-posizione-nota">
+                La posizione serve solo a verificare il permesso e non viene inviata al sistema
+              </p>
+            </div>
+          </div>
           {errorePosizione && (
             <p className="messaggio-errore" role="alert">{errorePosizione}</p>
           )}
           <button
-            className="pulsante-primario"
+            className="pulsante-primario bacheca-pulsante-pieno"
             type="button"
             disabled={verificaPosizioneInCorso}
             onClick={verificaGeolocalizzazione}
@@ -274,19 +619,45 @@ function BachecaRichieste({ identita }) {
       )}
 
       {erroreElenco && <p className="messaggio-errore" role="alert">{erroreElenco}</p>}
-      {messaggio && <p className="bacheca-messaggio" role="status">{messaggio}</p>}
+      {messaggio && (
+        <p
+          className={`messaggio-successo${messaggioInUscita ? ' messaggio-successo--in-uscita' : ''}`}
+          role="status"
+        >
+          {messaggio}
+        </p>
+      )}
 
-      {posizioneDisponibile && schermata === 'bacheca' && (
-        <>
-          <button
-            className="pulsante-secondario"
-            type="button"
-            disabled={caricamentoElenco}
-            onClick={() => setTentativoElenco((tentativo) => tentativo + 1)}
-          >
-            {caricamentoElenco ? 'Aggiornamento…' : 'Aggiorna bacheca'}
-          </button>
-          {caricamentoElenco && <p role="status">Caricamento delle richieste…</p>}
+      {posizioneDisponibile && schermata === 'bacheca' && mostraDisponibili && (
+        <div className="bacheca-sezione-disponibili">
+          <div className="bacheca-elenco-intestazione">
+            <h2>Richieste disponibili</h2>
+            <button
+              className="bacheca-pulsante-aggiorna"
+              type="button"
+              aria-label={caricamentoElenco ? 'Aggiornamento bacheca in corso' : 'Aggiorna bacheca'}
+              title="Aggiorna bacheca"
+              disabled={caricamentoElenco}
+              onClick={() => setTentativoElenco((tentativo) => tentativo + 1)}
+            >
+              <svg
+                className={caricamentoElenco ? 'bacheca-icona-aggiorna bacheca-icona-aggiorna--attiva' : 'bacheca-icona-aggiorna'}
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
+          {caricamentoElenco && <p className="bacheca-stato-vuoto" role="status">Caricamento delle richieste…</p>}
           {erroreElenco && (
             <button
               className="pulsante-secondario"
@@ -297,71 +668,73 @@ function BachecaRichieste({ identita }) {
             </button>
           )}
           {!caricamentoElenco && !erroreElenco && richieste.length === 0 && (
-            <p>Al momento non ci sono richieste in attesa nella tua comunità.</p>
+            <p className="bacheca-stato-vuoto">
+              Al momento non ci sono richieste in attesa nella tua comunità.
+            </p>
           )}
           {!erroreElenco && richieste.length > 0 && (
             <ul className="bacheca-elenco" aria-label="Richieste in attesa">
               {richieste.map((richiesta) => (
-                <li key={richiesta.idRichiesta}>
-                  <div>
-                    <strong>{richiesta.codiceRichiesta}</strong>
-                    <span>{richiesta.tipologiaCommissione}</span>
+                <li className="bacheca-card-disponibile" key={richiesta.idRichiesta}>
+                  <ContenutoRiepilogoRichiesta richiesta={richiesta} compatto />
+                  <div className="bacheca-card-disponibile-piede">
+                    <button
+                      className="bacheca-pulsante-dettagli"
+                      type="button"
+                      disabled={caricamentoElenco}
+                      onClick={() => apriDettagli(richiesta.idRichiesta)}
+                    >
+                      Visualizza dettagli
+                    </button>
                   </div>
-                  <button
-                    className="pulsante-secondario"
-                    type="button"
-                    disabled={caricamentoElenco}
-                    onClick={() => apriDettagli(richiesta.idRichiesta)}
-                  >
-                    Visualizza dettagli
-                  </button>
                 </li>
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
 
       {schermata === 'parziali' && (
-        <div className="bacheca-dettaglio" aria-live="polite">
+        <div key={schermata} className="bacheca-dettaglio" aria-live="polite">
           <h2>Dettagli parziali</h2>
           {caricamentoDettagli && <p role="status">Caricamento dei dettagli…</p>}
           {erroreDettagli && (
             <div role="alert">
               <p className="messaggio-errore">{erroreDettagli}</p>
-              {idSelezionato !== null && !erroreAccettazione && (
-                <button
-                  className="pulsante-secondario"
-                  type="button"
-                  disabled={caricamentoDettagli}
-                  onClick={() => apriDettagli(idSelezionato)}
-                >
-                  Riprova
-                </button>
-              )}
-              {!erroreAccettazione && (
-                <button
-                  className="pulsante-secondario"
-                  type="button"
-                  onClick={tornaAllaBacheca}
-                >
-                  Torna alla bacheca
-                </button>
-              )}
+              <div className="bacheca-azioni">
+                {idSelezionato !== null && !erroreAccettazione && (
+                  <button
+                    className="pulsante-secondario"
+                    type="button"
+                    disabled={caricamentoDettagli}
+                    onClick={() => apriDettagli(idSelezionato)}
+                  >
+                    Riprova
+                  </button>
+                )}
+                {!erroreAccettazione && (
+                  <button
+                    className="pulsante-secondario"
+                    type="button"
+                    onClick={tornaAllaBacheca}
+                  >
+                    Torna alla bacheca
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {dettagliParziali && (
             <>
-              <dl>
-                <div><dt>Codice richiesta</dt><dd>{dettagliParziali.codiceRichiesta}</dd></div>
-                <div><dt>Luogo di ritiro</dt><dd>{dettagliParziali.luogoRitiro}</dd></div>
-                <div><dt>Luogo di consegna</dt><dd>{dettagliParziali.luogoConsegna}</dd></div>
-                <div>
-                  <dt>Fascia oraria di consegna</dt>
-                  <dd>{orario(dettagliParziali.inizioFasciaConsegna)} – {orario(dettagliParziali.fineFasciaConsegna)}</dd>
-                </div>
-              </dl>
-              <div className="bacheca-azioni">
+              <div className="bacheca-scheda-dettaglio">
+                <ContenutoRiepilogoRichiesta
+                  richiesta={{
+                    ...richieste.find((item) => item.idRichiesta === idSelezionato),
+                    ...dettagliParziali,
+                  }}
+                />
+              </div>
+              <div className="bacheca-azioni bacheca-azioni--priorita-positiva">
                 <button
                   className="pulsante-secondario"
                   type="button"
@@ -371,11 +744,16 @@ function BachecaRichieste({ identita }) {
                   Annulla
                 </button>
                 <button
-                  className="pulsante-primario"
+                  className="pulsante-primario bacheca-pulsante-con-icona"
                   type="button"
                   disabled={azioneInCorso}
                   onClick={confermaAccettazione}
                 >
+                  {!azioneInCorso && !erroreAccettazione && (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
                   {azioneInCorso
                     ? 'Presa in carico…'
                     : erroreAccettazione
@@ -389,42 +767,51 @@ function BachecaRichieste({ identita }) {
       )}
 
       {schermata === 'completi' && dettagliCompleti && (
-        <div className="bacheca-dettaglio" aria-live="polite">
-          <h2>Richiesta presa in carico</h2>
-          <p className="bacheca-messaggio" role="status">
-            Hai accettato la richiesta. Il Beneficiario è stato informato.
-          </p>
-          <dl>
-            <div><dt>Codice richiesta</dt><dd>{dettagliCompleti.codiceRichiesta}</dd></div>
-            <div><dt>Tipologia</dt><dd>{dettagliCompleti.tipologiaCommissione}</dd></div>
-            <div><dt>Descrizione</dt><dd>{dettagliCompleti.descrizione}</dd></div>
-            <div><dt>Luogo di ritiro</dt><dd>{dettagliCompleti.luogoRitiro}</dd></div>
-            <div><dt>Luogo di consegna</dt><dd>{dettagliCompleti.luogoConsegna}</dd></div>
-            <div>
-              <dt>Fascia oraria di consegna</dt>
-              <dd>{orario(dettagliCompleti.inizioFasciaConsegna)} – {orario(dettagliCompleti.fineFasciaConsegna)}</dd>
-            </div>
-            <div>
-              <dt>Beneficiario</dt>
-              <dd>{dettagliCompleti.nomeBeneficiario} {dettagliCompleti.cognomeBeneficiario}</dd>
-            </div>
-          </dl>
-          <button className="pulsante-secondario" type="button" onClick={tornaAllaBacheca}>
-            Torna alla bacheca
-          </button>
-          <button
-            className="pulsante-primario"
-            type="button"
-            onClick={() => {
-              setRichiestaChat({
-                idRichiesta: idSelezionato,
-                codiceRichiesta: dettagliCompleti.codiceRichiesta,
-              });
-              setSchermata('chat');
-            }}
-          >
-            Apri chat con il Beneficiario
-          </button>
+        <div key={schermata} className="bacheca-dettaglio" aria-live="polite">
+          <h2>{appenaAccettata ? 'Richiesta presa in carico' : 'Dettagli completi'}</h2>
+          {mostraAvvisoAccettazione && (
+            <p
+              className={`messaggio-successo${avvisoAccettazioneInUscita
+                ? ' messaggio-successo--in-uscita'
+                : ''}`}
+              role="status"
+            >
+              Hai accettato la richiesta. Il Beneficiario è stato informato.
+            </p>
+          )}
+          <div className="bacheca-scheda-dettaglio">
+            <ContenutoRiepilogoRichiesta
+              richiesta={dettagliCompleti}
+              oscuraCivico={false}
+              mostraStato
+              mostraBeneficiario
+            />
+          </div>
+          <div className="bacheca-azioni bacheca-azioni--priorita-positiva">
+            <button
+              className="pulsante-secondario"
+              type="button"
+              onClick={tornaAllaBacheca}
+            >
+              Indietro
+            </button>
+            <button
+              className="pulsante-primario bacheca-pulsante-con-icona"
+              type="button"
+              onClick={() => {
+                setRichiestaChat({
+                  idRichiesta: idSelezionato,
+                  codiceRichiesta: dettagliCompleti.codiceRichiesta,
+                });
+                setSchermata('chat');
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              Apri chat
+            </button>
+          </div>
         </div>
       )}
 
@@ -432,6 +819,8 @@ function BachecaRichieste({ identita }) {
         <ChatRichiesta
           idRichiesta={richiestaChat.idRichiesta}
           codiceRichiesta={richiestaChat.codiceRichiesta}
+          nomeBeneficiario={dettagliChat?.nomeBeneficiario}
+          cognomeBeneficiario={dettagliChat?.cognomeBeneficiario}
           bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
           onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
             ...precedenti,

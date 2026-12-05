@@ -3,12 +3,13 @@ import logo from '../assets/images/logo.png';
 import NavigazioneRuolo from './NavigazioneRuolo.jsx';
 import BachecaRichieste from '../sottosistemi/gestione_richieste/pages/BachecaRichieste.jsx';
 import NuovaRichiesta from '../sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx';
-import { ottieniRichiesteMie } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
+import { ottieniRichiesteMie, ottieniRichiesteAssegnate } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
 import ElencoNeighborInAttesa from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx';
 import ElencoNeighborVerificati from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborVerificati.jsx';
 import ChatRichiesta from '../sottosistemi/gestione_comunicazione/pages/ChatRichiesta.jsx';
 import { inizialiPersona } from '../utilities/iniziali.js';
 import './dashboard-coordinatore.css';
+import './dashboard-neighbor.css';
 
 const RUOLI = {
   BENEFICIARIO: {
@@ -166,6 +167,8 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const [confermaCreazione, setConfermaCreazione] = useState('');
   const [richiestaChat, setRichiestaChat] = useState(null);
   const [bozzeChat, setBozzeChat] = useState({});
+  const [vistaNeighbor, setVistaNeighbor] = useState('dashboard');
+  const [conteggioInCarico, setConteggioInCarico] = useState(0);
 
   useEffect(() => {
     if (identita.ruolo !== 'BENEFICIARIO') {
@@ -183,6 +186,21 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
       });
     return () => { attivo = false; };
   }, [identita.ruolo]);
+
+  useEffect(() => {
+    if (identita.ruolo !== 'NEIGHBOR') {
+      return undefined;
+    }
+    let attivo = true;
+    ottieniRichiesteAssegnate()
+      .then((elenco) => {
+        if (attivo && Array.isArray(elenco)) {
+          setConteggioInCarico(elenco.length);
+        }
+      })
+      .catch(() => {});
+    return () => { attivo = false; };
+  }, [identita.ruolo, vistaNeighbor]);
 
   if (identita.ruolo === 'COORDINATORE') {
     return (
@@ -210,22 +228,58 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
     setMostraForm(false);
   }
 
+  const isNeighbor = identita.ruolo === 'NEIGHBOR';
+
   return (
-    <div className="layout-dashboard">
+    <div className={isNeighbor ? 'layout-dashboard layout-dashboard--neighbor' : 'layout-dashboard'}>
       <header className="intestazione-dashboard">
-        <a className="marchio" href="#contenuto-principale">NeighborCare</a>
+        <a className="marchio" href="#contenuto-principale">
+          {isNeighbor
+            ? <img className="marchio-logo-mobile" src={logo} alt="NeighborCare" />
+            : 'NeighborCare'}
+        </a>
         <div className="riepilogo-utente">
-          <span>{identita.nome} {identita.cognome}</span>
-          <span className="ruolo-utente">{dettaglioRuolo.nome}</span>
+          <div className={isNeighbor ? 'neighbor-utente-testo' : undefined}>
+            <span>{identita.nome} {identita.cognome}</span>
+            <span className="ruolo-utente">{dettaglioRuolo.nome}</span>
+          </div>
         </div>
         <button
+          className="pulsante-secondario pulsante-logout"
+          type="button"
+          onClick={onLogout}
+          disabled={logoutInCorso}
+          aria-label={logoutInCorso ? 'Disconnessione in corso' : 'Esci'}
+          title={logoutInCorso ? 'Disconnessione in corso' : 'Esci'}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span className="pulsante-logout-etichetta">
+            {logoutInCorso ? 'Uscita in corso…' : 'Esci'}
+          </span>
+        </button>
+        {/* <button
           className="pulsante-secondario"
           type="button"
           onClick={onLogout}
           disabled={logoutInCorso}
         >
-          {logoutInCorso ? 'Uscita in corso…' : 'Esci'}
-        </button>
+          {logoutInCorso ? 'Uscita in corso…' : 'Logout'}
+        </button> */}
       </header>
       <div className="corpo-dashboard">
         <NavigazioneRuolo ruolo={dettaglioRuolo.nome} />
@@ -285,6 +339,8 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
             <ChatRichiesta
               idRichiesta={richiestaChat.idRichiesta}
               codiceRichiesta={richiestaChat.codiceRichiesta}
+              nomeBeneficiario={identita.nome}
+              cognomeBeneficiario={identita.cognome}
               bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
               onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
                 ...precedenti,
@@ -293,10 +349,75 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
               onChiudi={() => setRichiestaChat(null)}
             />
           )}
-          {identita.ruolo === 'NEIGHBOR' && errore && (
+          {isNeighbor && errore && (
             <p className="messaggio-errore" role="alert">{errore}</p>
           )}
-          {identita.ruolo === 'NEIGHBOR' && <BachecaRichieste identita={identita} />}
+          {isNeighbor && vistaNeighbor === 'dashboard' && (
+            <section
+              className="neighbor-dashboard-home"
+              id="bacheca-richieste"
+              aria-labelledby="titolo-dashboard-neighbor"
+            >
+              <div className="neighbor-benvenuto">
+                <span className="neighbor-avatar-grande" aria-hidden="true">
+                  {inizialiPersona(identita.nome, identita.cognome)}
+                </span>
+                <div>
+                  <span className="neighbor-saluto">Bentornato/a,</span>
+                  <strong className="neighbor-nome-ruolo">
+                    {identita.nome} {identita.cognome} ({dettaglioRuolo.nome})
+                  </strong>
+                </div>
+              </div>
+              <h1 className="neighbor-titolo-sezione" id="titolo-dashboard-neighbor">
+                La tua Dashboard
+              </h1>
+              <div className="neighbor-azioni-home">
+                <button
+                  type="button"
+                  className="neighbor-card-azione neighbor-card-azione--verde"
+                  onClick={() => setVistaNeighbor('bacheca')}
+                >
+                  <span className="neighbor-card-icona" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="6" y="4" width="12" height="16" rx="2" />
+                      <path d="M9 9h6M9 13h6M9 17h4" />
+                    </svg>
+                  </span>
+                  <span className="neighbor-card-testo">
+                    <strong>Bacheca Richieste</strong>
+                    <span>Trova nuove richieste vicine a te</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="neighbor-card-azione neighbor-card-azione--blu"
+                  onClick={() => setVistaNeighbor('in_carico')}
+                >
+                  <span className="neighbor-card-icona" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="m8.5 12.5 2.3 2.3 4.7-4.8" />
+                    </svg>
+                  </span>
+                  <span className="neighbor-card-testo">
+                    <strong>Richieste Accettate</strong>
+                    <span>Gestisci le richieste accettate</span>
+                  </span>
+                  <span className="neighbor-card-conteggio" aria-label={`${conteggioInCarico} in carico`}>
+                    {conteggioInCarico}
+                  </span>
+                </button>
+              </div>
+            </section>
+          )}
+          {isNeighbor && vistaNeighbor !== 'dashboard' && (
+            <BachecaRichieste
+              identita={identita}
+              sezione={vistaNeighbor === 'bacheca' ? 'disponibili' : 'assegnate'}
+              onTornaDashboard={() => setVistaNeighbor('dashboard')}
+            />
+          )}
         </main>
       </div>
     </div>
