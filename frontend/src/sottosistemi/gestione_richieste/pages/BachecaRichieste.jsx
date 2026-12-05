@@ -840,8 +840,9 @@ function BachecaRichieste({ identita, sezione = 'tutte', onTornaDashboard }) {
         <ChatRichiesta
           idRichiesta={richiestaChat.idRichiesta}
           codiceRichiesta={richiestaChat.codiceRichiesta}
-          nomeBeneficiario={dettagliChat?.nomeBeneficiario}
-          cognomeBeneficiario={dettagliChat?.cognomeBeneficiario}
+          nomeInterlocutore={dettagliChat?.nomeBeneficiario}
+          cognomeInterlocutore={dettagliChat?.cognomeBeneficiario}
+          fallbackInterlocutore="Beneficiario"
           bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
           onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
             ...precedenti,

@@ -638,8 +638,10 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
             <ChatRichiesta
               idRichiesta={richiestaChat.idRichiesta}
               codiceRichiesta={richiestaChat.codiceRichiesta}
-              nomeBeneficiario={identita.nome}
-              cognomeBeneficiario={identita.cognome}
+              nomeNeighbor={richiestaChat.nomeNeighbor}
+              cognomeNeighbor={richiestaChat.cognomeNeighbor}
+              fallbackInterlocutore="Neighbor"
+              fallbackIniziali="NB"
               bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
               onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
                 ...precedenti,
