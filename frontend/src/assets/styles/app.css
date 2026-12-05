@@ -204,20 +204,31 @@ button:disabled {
   font-weight: 700;
 }
 
-.messaggio-successo {
+.messaggio-successo,
+.messaggio-errore--avviso {
   margin: 0;
   padding: 0.75rem 0.9rem;
-  border: 1px solid #a6dfc0;
   border-radius: 0.75rem;
-  color: #174630;
-  background: #e7f0e9;
   font-size: 0.9rem;
   font-weight: 700;
   line-height: 1.5;
   animation: comparsa-avviso 180ms ease-out both;
 }
 
-.messaggio-successo--in-uscita {
+.messaggio-successo {
+  border: 1px solid #a6dfc0;
+  color: #174630;
+  background: #e7f0e9;
+}
+
+.messaggio-errore--avviso {
+  border: 1px solid #e7b5b2;
+  color: #8c2525;
+  background: #fff0ef;
+}
+
+.messaggio-successo--in-uscita,
+.messaggio-errore--avviso-in-uscita {
   animation: scomparsa-avviso 200ms ease-in both;
 }
 
@@ -442,6 +453,7 @@ button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .messaggio-successo,
+  .messaggio-errore--avviso,
   .contenuto-dashboard > *,
   .bacheca-richieste--chat,
   .bacheca-sezione-assegnate,

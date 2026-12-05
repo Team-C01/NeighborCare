@@ -29,6 +29,8 @@ const RUOLI = {
   },
 };
 
+const STATI_RICHIESTA_IN_CARICO = new Set(['ACCETTATA', 'RITIRATA']);
+
 function messaggioErroreCaricamentoRichieste(errore) {
   if (errore?.status === 401) {
     return 'Sessione non disponibile';
@@ -168,7 +170,9 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const [richiestaChat, setRichiestaChat] = useState(null);
   const [bozzeChat, setBozzeChat] = useState({});
   const [vistaNeighbor, setVistaNeighbor] = useState('dashboard');
-  const [conteggioInCarico, setConteggioInCarico] = useState(0);
+  const [conteggioInCarico, setConteggioInCarico] = useState(null);
+  const [erroreConteggioInCarico, setErroreConteggioInCarico] = useState('');
+  const [erroreConteggioInCaricoInUscita, setErroreConteggioInCaricoInUscita] = useState(false);
 
   useEffect(() => {
     if (identita.ruolo !== 'BENEFICIARIO') {
@@ -188,17 +192,48 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   }, [identita.ruolo]);
 
   useEffect(() => {
+    if (!erroreConteggioInCarico) return undefined;
+    const timerUscita = window.setTimeout(
+      () => setErroreConteggioInCaricoInUscita(true),
+      4800,
+    );
+    const timerRimozione = window.setTimeout(() => {
+      setErroreConteggioInCarico('');
+      setErroreConteggioInCaricoInUscita(false);
+    }, 5000);
+    return () => {
+      window.clearTimeout(timerUscita);
+      window.clearTimeout(timerRimozione);
+    };
+  }, [erroreConteggioInCarico]);
+
+  useEffect(() => {
     if (identita.ruolo !== 'NEIGHBOR') {
       return undefined;
     }
     let attivo = true;
+    setConteggioInCarico(null);
+    setErroreConteggioInCarico('');
+    setErroreConteggioInCaricoInUscita(false);
     ottieniRichiesteAssegnate()
       .then((elenco) => {
-        if (attivo && Array.isArray(elenco)) {
-          setConteggioInCarico(elenco.length);
+        if (!attivo) return;
+        if (!Array.isArray(elenco)) {
+          setErroreConteggioInCarico('Non è stato possibile caricare le richieste in carico.');
+          return;
         }
+        const conteggio = elenco.filter((richiesta) =>
+          STATI_RICHIESTA_IN_CARICO.has(richiesta?.stato),
+        ).length;
+        setConteggioInCarico(conteggio);
       })
-      .catch(() => {});
+      .catch((erroreCaricamento) => {
+        if (attivo) {
+          setErroreConteggioInCarico(
+            messaggioErroreCaricamentoRichieste(erroreCaricamento),
+          );
+        }
+      });
     return () => { attivo = false; };
   }, [identita.ruolo, vistaNeighbor]);
 
@@ -358,6 +393,16 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
               id="bacheca-richieste"
               aria-labelledby="titolo-dashboard-neighbor"
             >
+              {erroreConteggioInCarico && (
+                <p
+                  className={`messaggio-errore messaggio-errore--avviso${erroreConteggioInCaricoInUscita
+                    ? ' messaggio-errore--avviso-in-uscita'
+                    : ''}`}
+                  role="alert"
+                >
+                  {erroreConteggioInCarico}
+                </p>
+              )}
               <div className="neighbor-benvenuto">
                 <span className="neighbor-avatar-grande" aria-hidden="true">
                   {inizialiPersona(identita.nome, identita.cognome)}
@@ -401,11 +446,16 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
                     </svg>
                   </span>
                   <span className="neighbor-card-testo">
-                    <strong>Richieste Accettate</strong>
-                    <span>Gestisci le richieste accettate</span>
+                    <strong>Richieste Attive</strong>
+                    <span>Gestisci le richieste attive</span>
                   </span>
-                  <span className="neighbor-card-conteggio" aria-label={`${conteggioInCarico} in carico`}>
-                    {conteggioInCarico}
+                  <span
+                    className="neighbor-card-conteggio"
+                    aria-label={conteggioInCarico === null
+                      ? 'Conteggio delle richieste in carico non disponibile'
+                      : `${conteggioInCarico} richieste in carico`}
+                  >
+                    {conteggioInCarico ?? '—'}
                   </span>
                 </button>
               </div>
