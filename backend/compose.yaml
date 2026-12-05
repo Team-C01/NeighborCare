@@ -20,6 +20,8 @@ services:
       DB_NAME: neighborcare
       DB_USER: neighborcare
       DB_PASSWORD: neighborcare_local
+      NEIGHBORCARE_IA_API_KEY: ${NEIGHBORCARE_IA_API_KEY}
+      NEIGHBORCARE_IA_MODEL: ${NEIGHBORCARE_IA_MODEL:-gemini-3.5-flash-lite}
     ports:
       - "8080:8080"
     depends_on:
