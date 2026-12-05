@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import logo from '../assets/images/logo.png';
 import NavigazioneRuolo from './NavigazioneRuolo.jsx';
-import BachecaRichieste from '../sottosistemi/gestione_richieste/pages/BachecaRichieste.jsx';
+import BachecaRichieste, { ContenutoRiepilogoRichiesta } from '../sottosistemi/gestione_richieste/pages/BachecaRichieste.jsx';
 import NuovaRichiesta from '../sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx';
 import { ottieniRichiesteMie, ottieniRichiesteAssegnate } from '../sottosistemi/gestione_richieste/services/richiestaService.js';
 import ElencoNeighborInAttesa from '../sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx';
@@ -30,6 +30,38 @@ const RUOLI = {
 };
 
 const STATI_RICHIESTA_IN_CARICO = new Set(['ACCETTATA', 'RITIRATA']);
+const STATI_RICHIESTA_STORICO = new Set(['COMPLETATA', 'ANNULLATA']);
+
+function etichettaStatoBeneficiario(stato) {
+  if (stato === 'IN_ATTESA') return 'In attesa';
+  if (stato === 'ACCETTATA' || stato === 'RITIRATA' || stato === 'CONSEGNATA') return 'In corso';
+  if (stato === 'COMPLETATA') return 'Completata';
+  if (stato === 'ANNULLATA') return 'Annullata';
+  return stato || 'In attesa';
+}
+
+function classeBadgeStatoBeneficiario(stato) {
+  if (stato === 'IN_ATTESA') return 'bacheca-badge-stato bacheca-badge-stato--attesa';
+  if (stato === 'ACCETTATA' || stato === 'RITIRATA' || stato === 'CONSEGNATA') {
+    return 'bacheca-badge-stato bacheca-badge-stato--incorso';
+  }
+  return 'bacheca-badge-stato';
+}
+
+function sottotitoloRichiestaBeneficiario(richiesta) {
+  const nomeNeighbor = [richiesta?.nomeNeighbor, richiesta?.cognomeNeighbor]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  if (richiesta?.stato !== 'IN_ATTESA' && nomeNeighbor) {
+    return `Neighbor: ${nomeNeighbor}`;
+  }
+  const data = richiesta?.dataRitiro || richiesta?.dataConsegna;
+  const fascia = richiesta?.fasciaOrariaRitiro || richiesta?.fasciaOrariaConsegna;
+  if (data && fascia) return `${data}, ${fascia}`;
+  if (data || fascia) return data || fascia;
+  return richiesta?.codiceRichiesta || 'Dettagli disponibili';
+}
 
 function messaggioErroreCaricamentoRichieste(errore) {
   if (errore?.status === 401) {
@@ -170,6 +202,9 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   const [richiestaChat, setRichiestaChat] = useState(null);
   const [bozzeChat, setBozzeChat] = useState({});
   const [vistaNeighbor, setVistaNeighbor] = useState('dashboard');
+  const [vistaBeneficiario, setVistaBeneficiario] = useState('dashboard');
+  const [richiestaSelezionata, setRichiestaSelezionata] = useState(null);
+  const [modalitaNuovaRichiesta, setModalitaNuovaRichiesta] = useState('manuale');
   const [conteggioInCarico, setConteggioInCarico] = useState(null);
   const [erroreConteggioInCarico, setErroreConteggioInCarico] = useState('');
   const [erroreConteggioInCaricoInUscita, setErroreConteggioInCaricoInUscita] = useState(false);
@@ -264,17 +299,31 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
   }
 
   const isNeighbor = identita.ruolo === 'NEIGHBOR';
+  const isBeneficiario = identita.ruolo === 'BENEFICIARIO';
+  const isMobileRole = isNeighbor || isBeneficiario;
+  const richiesteAttiveBeneficiario = richieste.filter(
+    (richiesta) => !STATI_RICHIESTA_STORICO.has(richiesta?.stato),
+  );
+  const richiesteStoricoBeneficiario = richieste.filter(
+    (richiesta) => STATI_RICHIESTA_STORICO.has(richiesta?.stato),
+  );
+
+  function apriNuovaRichiesta(modalita) {
+    setConfermaCreazione('');
+    setModalitaNuovaRichiesta(modalita);
+    setMostraForm(true);
+  }
 
   return (
-    <div className={isNeighbor ? 'layout-dashboard layout-dashboard--neighbor' : 'layout-dashboard'}>
+    <div className={isMobileRole ? 'layout-dashboard layout-dashboard--neighbor' : 'layout-dashboard'}>
       <header className="intestazione-dashboard">
         <a className="marchio" href="#contenuto-principale">
-          {isNeighbor
+          {isMobileRole
             ? <img className="marchio-logo-mobile" src={logo} alt="NeighborCare" />
             : 'NeighborCare'}
         </a>
         <div className="riepilogo-utente">
-          <div className={isNeighbor ? 'neighbor-utente-testo' : undefined}>
+          <div className={isMobileRole ? 'neighbor-utente-testo' : undefined}>
             <span>{identita.nome} {identita.cognome}</span>
             <span className="ruolo-utente">{dettaglioRuolo.nome}</span>
           </div>
@@ -319,58 +368,273 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
       <div className="corpo-dashboard">
         <NavigazioneRuolo ruolo={dettaglioRuolo.nome} />
         <main className="contenuto-dashboard" id="contenuto-principale" tabIndex="-1">
-          {identita.ruolo === 'BENEFICIARIO' && !mostraForm && !richiestaChat && (
-            <section className="pannello-richieste" aria-labelledby="titolo-richieste">
-              <p className="etichetta">Le mie richieste</p>
-              <h1 id="titolo-richieste">Le mie richieste</h1>
-              {confermaCreazione && <p role="status">{confermaCreazione}</p>}
+          {isBeneficiario && !mostraForm && !richiestaChat && vistaBeneficiario === 'dashboard' && (
+            <section
+              className="neighbor-dashboard-home"
+              aria-labelledby="titolo-dashboard-beneficiario"
+            >
+              <div className="neighbor-benvenuto">
+                <span className="neighbor-avatar-grande" aria-hidden="true">
+                  {inizialiPersona(identita.nome, identita.cognome)}
+                </span>
+                <div>
+                  <span className="neighbor-saluto">Bentornato/a,</span>
+                  <strong className="neighbor-nome-ruolo">
+                    {identita.nome} {identita.cognome} ({dettaglioRuolo.nome})
+                  </strong>
+                </div>
+              </div>
+              <h1 className="neighbor-titolo-sezione" id="titolo-dashboard-beneficiario">
+                La tua Dashboard
+              </h1>
+              {confermaCreazione && (
+                <p className="messaggio-successo" role="status">{confermaCreazione}</p>
+              )}
               {(errore || erroreRichieste) && (
                 <p className="messaggio-errore" role="alert">{errore || erroreRichieste}</p>
               )}
-              {richieste.length === 0
-                ? <p>Non hai ancora richieste.</p>
-                : (
-                  <ul className="elenco-richieste">
-                    {richieste.map((richiesta, indice) => (
-                      <li key={richiesta.idRichiesta ?? richiesta.codiceRichiesta ?? indice}>
-                        <div>
-                          <strong>{richiesta.codiceRichiesta}</strong>
-                          <span>{richiesta.stato}</span>
-                        </div>
-                        {richiesta.idRichiesta !== null
-                          && richiesta.idRichiesta !== undefined
-                          && richiesta.stato !== 'IN_ATTESA' && (
-                          <button
-                            className="pulsante-secondario"
-                            type="button"
-                            onClick={() => setRichiestaChat(richiesta)}
-                          >
-                            Apri chat
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              <button
-                className="pulsante-primario"
-                type="button"
-                onClick={() => {
-                  setConfermaCreazione('');
-                  setMostraForm(true);
-                }}
-              >
-                Crea nuova Richiesta
-              </button>
+              <div className="neighbor-azioni-home">
+                <button
+                  type="button"
+                  className="neighbor-card-azione neighbor-card-azione--verde"
+                  onClick={() => apriNuovaRichiesta('voce')}
+                >
+                  <span className="neighbor-card-icona" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="9" y="3" width="6" height="11" rx="3" />
+                      <path d="M5 11a7 7 0 0 0 14 0" />
+                      <line x1="12" y1="18" x2="12" y2="21" />
+                    </svg>
+                  </span>
+                  <span className="neighbor-card-testo">
+                    <strong>Chiedi a voce</strong>
+                    <span>Crea Richiesta a voce</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="neighbor-card-azione neighbor-card-azione--blu"
+                  onClick={() => apriNuovaRichiesta('manuale')}
+                >
+                  <span className="neighbor-card-icona" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                  </span>
+                  <span className="neighbor-card-testo">
+                    <strong>Nuova richiesta</strong>
+                    <span>Compila a mano</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="neighbor-card-azione neighbor-card-azione--chiara-verde"
+                  onClick={() => setVistaBeneficiario('richieste')}
+                >
+                  <span className="neighbor-card-icona" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="6" y="4" width="12" height="16" rx="2" />
+                      <path d="M9 9h6M9 13h6M9 17h4" />
+                    </svg>
+                  </span>
+                  <span className="neighbor-card-testo">
+                    <strong>Le mie richieste</strong>
+                    <span>Vedi cosa hai chiesto</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="neighbor-card-azione neighbor-card-azione--chiara-blu"
+                  onClick={() => setVistaBeneficiario('storico')}
+                >
+                  <span className="neighbor-card-icona" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M12 7v5l3 2" />
+                    </svg>
+                  </span>
+                  <span className="neighbor-card-testo">
+                    <strong>Storico</strong>
+                    <span>Le tue vecchie richieste</span>
+                  </span>
+                </button>
+              </div>
             </section>
           )}
-          {identita.ruolo === 'BENEFICIARIO' && mostraForm && (
+          {isBeneficiario && !mostraForm && !richiestaChat && vistaBeneficiario !== 'dashboard' && !richiestaSelezionata && (
+            <section className="bacheca-richieste" aria-labelledby="titolo-richieste">
+              <header className="bacheca-intestazione">
+                <div className="bacheca-barra-titolo">
+                  <button
+                    type="button"
+                    className="bacheca-pulsante-indietro"
+                    aria-label="Torna alla Dashboard"
+                    onClick={() => setVistaBeneficiario('dashboard')}
+                  >
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <h1 id="titolo-richieste">
+                    {vistaBeneficiario === 'storico' ? 'Storico' : 'Le mie richieste'}
+                  </h1>
+                </div>
+                <p className="bacheca-sottotitolo">
+                  {vistaBeneficiario === 'storico'
+                    ? 'Le tue commissioni concluse o annullate.'
+                    : 'Le tue commissioni attualmente attive.'}
+                </p>
+              </header>
+              {confermaCreazione && (
+                <p className="messaggio-successo" role="status">{confermaCreazione}</p>
+              )}
+              {(errore || erroreRichieste) && (
+                <p className="messaggio-errore" role="alert">{errore || erroreRichieste}</p>
+              )}
+              {(vistaBeneficiario === 'storico'
+                ? richiesteStoricoBeneficiario
+                : richiesteAttiveBeneficiario).length === 0
+                ? (
+                  <p className="bacheca-stato-vuoto">
+                    {vistaBeneficiario === 'storico'
+                      ? 'Non hai richieste nello storico.'
+                      : 'Non hai ancora richieste attive.'}
+                  </p>
+                )
+                : (
+                  <ul className="bacheca-elenco">
+                    {(vistaBeneficiario === 'storico'
+                      ? richiesteStoricoBeneficiario
+                      : richiesteAttiveBeneficiario).map((richiesta, indice) => {
+                      const inCorso = richiesta.stato !== 'IN_ATTESA'
+                        && !STATI_RICHIESTA_STORICO.has(richiesta.stato);
+                      const haChat = richiesta.idRichiesta !== null
+                        && richiesta.idRichiesta !== undefined
+                        && richiesta.stato !== 'IN_ATTESA';
+                      const inizialeNeighbor = richiesta.nomeNeighbor
+                        ? inizialiPersona(richiesta.nomeNeighbor, richiesta.cognomeNeighbor || '', 'N')
+                        : '';
+                      return (
+                        <li
+                          className={`beneficiario-card-richiesta${inCorso ? ' beneficiario-card-richiesta--attiva' : ''}`}
+                          key={richiesta.idRichiesta ?? richiesta.codiceRichiesta ?? indice}
+                        >
+                          <div className="bacheca-card-assegnata-testa">
+                            <span className={classeBadgeStatoBeneficiario(richiesta.stato)}>
+                              {etichettaStatoBeneficiario(richiesta.stato)}
+                            </span>
+                            {inCorso && inizialeNeighbor && (
+                              <span className="beneficiario-neighbor-avatar" aria-hidden="true">
+                                {inizialeNeighbor}
+                              </span>
+                            )}
+                          </div>
+                          <div className="beneficiario-card-corpo">
+                            <strong className="beneficiario-card-titolo">
+                              {richiesta.tipologiaCommissione || richiesta.codiceRichiesta}
+                            </strong>
+                            <span className="beneficiario-card-sottotitolo">
+                              {sottotitoloRichiestaBeneficiario(richiesta)}
+                            </span>
+                          </div>
+                          <div className="bacheca-card-disponibile-piede">
+                            <button
+                              className="bacheca-pulsante-dettagli bacheca-pulsante-dettagli--verde"
+                              type="button"
+                              onClick={() => setRichiestaSelezionata(richiesta)}
+                            >
+                              {haChat ? 'Vedi dettagli e Chat' : 'Vedi dettagli'}
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+            </section>
+          )}
+          {isBeneficiario && !mostraForm && !richiestaChat && richiestaSelezionata && (
+            <section className="bacheca-richieste bacheca-dettaglio" aria-labelledby="titolo-dettaglio-beneficiario">
+              <header className="bacheca-intestazione">
+                <div className="bacheca-barra-titolo">
+                  <button
+                    type="button"
+                    className="bacheca-pulsante-indietro"
+                    aria-label="Torna all'elenco richieste"
+                    onClick={() => setRichiestaSelezionata(null)}
+                  >
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <h1 id="titolo-dettaglio-beneficiario">
+                    {vistaBeneficiario === 'storico' ? 'Storico' : 'Le mie richieste'}
+                  </h1>
+                </div>
+                <p className="bacheca-sottotitolo">
+                  {vistaBeneficiario === 'storico'
+                    ? 'Le tue commissioni concluse o annullate.'
+                    : 'Le tue commissioni attualmente attive.'}
+                </p>
+              </header>
+              <h2>Dettagli completi</h2>
+              <div className="bacheca-scheda-dettaglio">
+                <ContenutoRiepilogoRichiesta
+                  richiesta={richiestaSelezionata}
+                  oscuraCivico={false}
+                  mostraStato
+                  mostraNeighbor
+                />
+              </div>
+              {richiestaSelezionata.idRichiesta !== null
+                && richiestaSelezionata.idRichiesta !== undefined
+                && richiestaSelezionata.stato !== 'IN_ATTESA'
+                ? (
+                  <div className="bacheca-azioni bacheca-azioni--priorita-positiva">
+                    <button
+                      className="pulsante-secondario"
+                      type="button"
+                      onClick={() => setRichiestaSelezionata(null)}
+                    >
+                      Indietro
+                    </button>
+                    <button
+                      className="pulsante-primario bacheca-pulsante-con-icona"
+                      type="button"
+                      onClick={() => {
+                        const target = richiestaSelezionata;
+                        setRichiestaSelezionata(null);
+                        setRichiestaChat(target);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      </svg>
+                      Apri chat
+                    </button>
+                  </div>
+                )
+                : (
+                  <button
+                    className="pulsante-secondario bacheca-pulsante-pieno"
+                    type="button"
+                    onClick={() => setRichiestaSelezionata(null)}
+                  >
+                    Indietro
+                  </button>
+                )}
+            </section>
+          )}
+          {isBeneficiario && mostraForm && (
             <NuovaRichiesta
+              modalitaIniziale={modalitaNuovaRichiesta}
               onAnnulla={() => setMostraForm(false)}
               onCreata={richiestaCreata}
             />
           )}
-          {identita.ruolo === 'BENEFICIARIO' && richiestaChat && (
+          {isBeneficiario && richiestaChat && (
             <ChatRichiesta
               idRichiesta={richiestaChat.idRichiesta}
               codiceRichiesta={richiestaChat.codiceRichiesta}
