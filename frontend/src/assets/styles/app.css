@@ -204,6 +204,52 @@ button:disabled {
   font-weight: 700;
 }
 
+.messaggio-successo,
+.messaggio-errore--avviso {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.5;
+  animation: comparsa-avviso 180ms ease-out both;
+}
+
+.messaggio-successo {
+  border: 1px solid #a6dfc0;
+  color: #174630;
+  background: #e7f0e9;
+}
+
+.messaggio-errore--avviso {
+  border: 1px solid #e7b5b2;
+  color: #8c2525;
+  background: #fff0ef;
+}
+
+.messaggio-successo--in-uscita,
+.messaggio-errore--avviso-in-uscita {
+  animation: scomparsa-avviso 200ms ease-in both;
+}
+
+@keyframes comparsa-avviso {
+  from {
+    opacity: 0;
+    transform: translateY(-0.3rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scomparsa-avviso {
+  to {
+    opacity: 0;
+    transform: translateY(-0.2rem);
+  }
+}
+
 .layout-dashboard {
   min-height: 100vh;
 }
@@ -270,6 +316,21 @@ button:disabled {
 
 .contenuto-dashboard {
   padding: clamp(1.5rem, 5vw, 3rem);
+}
+
+.contenuto-dashboard > * {
+  animation: comparsa-pagina 200ms ease-out both;
+}
+
+@keyframes comparsa-pagina {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .contenuto-dashboard section {
@@ -367,6 +428,14 @@ button:disabled {
 }
 
 @media (max-width: 40rem) {
+  :root {
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  body {
+    font-weight: 600;
+  }
+
   .intestazione-dashboard {
     flex-wrap: wrap;
   }
@@ -379,5 +448,17 @@ button:disabled {
     padding: 0.5rem 1rem;
     border-right: 0;
     border-bottom: 1px solid #dce5df;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .messaggio-successo,
+  .messaggio-errore--avviso,
+  .contenuto-dashboard > *,
+  .bacheca-richieste--chat,
+  .bacheca-sezione-assegnate,
+  .bacheca-sezione-disponibili,
+  .bacheca-dettaglio {
+    animation: none;
   }
 }
