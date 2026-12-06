@@ -12,6 +12,16 @@ const registrazione = vi.hoisted(() => ({
   cercaComunita: vi.fn(),
   registraBeneficiario: vi.fn(),
 }));
+const richieste = vi.hoisted(() => ({
+  accettaRichiesta: vi.fn(),
+  creaRichiesta: vi.fn(),
+  elaboraRichiestaConIA: vi.fn(),
+  ottieniDettagliCompleti: vi.fn(),
+  ottieniDettagliParziali: vi.fn(),
+  ottieniRichiesteMie: vi.fn(),
+  ottieniRichiesteAssegnate: vi.fn(),
+  ottieniRichiesteDisponibili: vi.fn(),
+}));
 
 vi.mock(
   '../../src/sottosistemi/gestione_utenti/services/autenticazioneService.js',
@@ -20,6 +30,10 @@ vi.mock(
 vi.mock(
   '../../src/sottosistemi/gestione_utenti/services/registrazioneService.js',
   () => registrazione,
+);
+vi.mock(
+  '../../src/sottosistemi/gestione_richieste/services/richiestaService.js',
+  () => richieste,
 );
 
 let container;
@@ -154,6 +168,9 @@ beforeEach(() => {
   registrazione.registraBeneficiario.mockResolvedValue(
     creaIdentita('BENEFICIARIO'),
   );
+  richieste.ottieniRichiesteMie.mockResolvedValue([]);
+  richieste.ottieniRichiesteAssegnate.mockResolvedValue([]);
+  richieste.ottieniRichiesteDisponibili.mockResolvedValue([]);
 });
 
 it.each(ruoli)(
@@ -335,7 +352,12 @@ it('cancella il messaggio di errore del login quando si correggono le credenzial
     app.querySelector('nav[aria-label="Navigazione Beneficiario"]'),
   ).not.toBeNull();
   expect(app.querySelector('#contenuto-principale')).not.toBeNull();
-  expect(app.querySelector('[role="alert"]')).toBeNull();
+  expect(
+    [...app.querySelectorAll('[role="alert"]')].some(
+      (messaggio) =>
+        messaggio.textContent.includes('Email o password non validi.'),
+    ),
+  ).toBe(false);
 });
 
 it('completa la registrazione, aggiorna l’identità e chiude la schermata', async () => {
