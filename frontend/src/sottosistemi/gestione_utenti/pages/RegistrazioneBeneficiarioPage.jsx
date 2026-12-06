@@ -7,7 +7,7 @@ const VALIDATORI = {
   indirizzo: /^[a-zA-Z0-9\/' ,\-]{4,100}$/,
   emailCaratteri: /^[a-zA-Z0-9._+@-]{6,100}$/,
   emailFormato: /^[A-Za-z0-9]+(?:[._+-][A-Za-z0-9]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/,
-  password: /^[a-zA-Z0-9 !"#$%&'()*+,\-./:;<=>?@\x5B\x5C\x5D^_`{|}~]{8,100}$/,
+  password: /^[a-zA-Z0-9 !"#$%&'()*+,\-./:;<=>?@\[\]\\\]^_`{|}~]{8,60}$/,
 };
 
 function dataMassimaNascita() {
@@ -39,7 +39,7 @@ function validaCampo(nomeCampo, valore) {
     cognome: [2, 50],
     indirizzo: [4, 100],
     email: [6, 100],
-    password: [8, 100],
+    password: [8, 60],
   };
   if (nomeCampo === 'dataNascita') {
     const [anno, mese, giorno] = valore.split('-').map(Number);

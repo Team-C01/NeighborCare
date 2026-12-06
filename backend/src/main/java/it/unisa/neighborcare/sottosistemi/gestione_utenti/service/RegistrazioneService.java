@@ -29,7 +29,7 @@ public class RegistrazioneService {
             + "\\.[A-Za-z]{2,}$"
     );
     private static final Pattern PASSWORD_VALIDO = Pattern.compile(
-        "^[a-zA-Z0-9 !\"#$%&'()*+,\\-./:;<=>?@\\x5B\\x5C\\x5D^_`{|}~]{8,100}$"
+        "^[a-zA-Z0-9 !\"#$%&'()*+,\\-./:;<=>?@\\[\\\\\\]^_`{|}~]{8,60}$"
     );
     private static final LocalDate DATA_MINIMA = LocalDate.of(1900, 1, 1);
     private final UtenteRegistratoDAO utenteRegistratoDAO;
@@ -109,7 +109,7 @@ public class RegistrazioneService {
         if (!EMAIL_VALIDO.matcher(dati.email()).matches()) {
             throw nonValido("Inserisci un indirizzo email valido");
         }
-        validaTesto(dati.password(), "La password", 8, 100, PASSWORD_VALIDO);
+        validaTesto(dati.password(), "La password", 8, 60, PASSWORD_VALIDO);
         if (dati.idComunita() == null || dati.idComunita() <= 0) {
             throw nonValido("La comunità è obbligatoria");
         }
