@@ -236,6 +236,33 @@ it('TC_B_02.1 blocca la conferma con campi obbligatori mancanti', async () => {
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['Via Roma, Salerno'],
+  ['20, Salerno'],
+])('rifiuta un indirizzo di ritiro non valido: %s', async (indirizzo) => {
+  await renderForm();
+  await compilaModulo();
+  await act(async () => cambiaValore('luogoRitiro', indirizzo));
+  await inviaModulo();
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    'Indirizzo di ritiro non valido',
+  );
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('accetta un civico con suffisso alfabetico', async () => {
+  const onCreata = vi.fn();
+  richiestaApi.creaRichiesta.mockResolvedValue({ codiceRichiesta: 'REQ-123' });
+  await renderForm({ onCreata });
+  await compilaModulo();
+  await act(async () => cambiaValore('luogoRitiro', 'Via Roma 20a, Salerno'));
+  await inviaModulo();
+
+  expect(richiestaApi.creaRichiesta).toHaveBeenCalledOnce();
+  expect(onCreata).toHaveBeenCalledOnce();
+});
+
 it('TC_B_02.15 mostra nella dashboard la conferma accessibile restituita dal servizio', async () => {
   const risultato = {
     codiceRichiesta: 'REQ-23052027-0099',

@@ -51,8 +51,11 @@ function indirizzoValido(valore) {
     return false;
   }
   const parti = testo.split(',');
+  const paroleVia = parti[0].trim().split(/\s+/);
+  const numeroCivico = paroleVia.pop() || '';
   return parti.length === 2
-    && /^.+\s+\d+[a-zA-Z]?$/.test(parti[0].trim())
+    && paroleVia.length > 0
+    && /^\d+[a-zA-Z]?$/.test(numeroCivico)
     && Boolean(parti[1].trim());
 }
 
