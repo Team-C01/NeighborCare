@@ -223,43 +223,96 @@ class AutenticazioneIntegrationTest {
         String emailMaggiorenne = "registration-age-valid-" + suffisso + "@example.test";
         String emailMinorenne = "registration-age-invalid-" + suffisso + "@example.test";
         String csrf = tokenCsrf();
+        LocalDate dataRiferimento = LocalDate.now();
 
         try {
             HttpResponse<String> maggiorenne = inviaRegistrazione(
                     csrf,
                     "dataNascita",
-                    LocalDate.now().minusYears(18).toString(),
+                    dataRiferimento.minusYears(20).toString(),
                     emailMaggiorenne
             );
-            assertTrue(maggiorenne.statusCode() >= 200 && maggiorenne.statusCode() < 300);
-            assertEquals(1, conteggioBeneficiariConEmail(emailMaggiorenne));
+            assertTrue(
+                    maggiorenne.statusCode() >= 200 && maggiorenne.statusCode() < 300,
+                    "La registrazione del maggiorenne deve riuscire; status="
+                            + maggiorenne.statusCode() + ", body=" + maggiorenne.body()
+            );
+            assertEquals(
+                    1,
+                    conteggioUtentiConEmail(emailMaggiorenne),
+                    "L'utente maggiorenne deve essere persistito"
+            );
+            assertEquals(
+                    1,
+                    conteggioBeneficiariConEmail(emailMaggiorenne),
+                    "Il Beneficiario maggiorenne deve essere persistito"
+            );
 
-            Integer idUtente = Objects.requireNonNull(jdbcTemplate.queryForObject(
+            Integer idUtente = jdbcTemplate.queryForObject(
                     "SELECT id_utente FROM utente_registrato WHERE email = ?",
                     Integer.class,
                     emailMaggiorenne
-            ));
-            String codiceBeneficiario = Objects.requireNonNull(jdbcTemplate.queryForObject(
+            );
+            assertNotNull(idUtente, "L'ID utente maggiorenne deve essere recuperabile dal database");
+            String codiceBeneficiario = jdbcTemplate.queryForObject(
                     "SELECT codice_beneficiario FROM beneficiario WHERE id_utente = ?",
                     String.class,
                     idUtente
-            ));
-            Integer idComunita = Objects.requireNonNull(jdbcTemplate.queryForObject(
+            );
+            assertNotNull(
+                    codiceBeneficiario,
+                    "Il codice Beneficiario persistito deve essere recuperabile per l'ID utente "
+                            + idUtente
+            );
+            Integer idComunita = jdbcTemplate.queryForObject(
                     "SELECT id_comunita FROM beneficiario WHERE id_utente = ?",
                     Integer.class,
                     idUtente
-            ));
-            assertTrue(codiceBeneficiario.contains(idUtente.toString()));
-            assertEquals(idComunitaPrincipale, idComunita);
+            );
+            assertNotNull(
+                    idComunita,
+                    "L'ID della comunità associata deve essere recuperabile per l'ID utente "
+                            + idUtente
+            );
+            Coordinatore coordinatorePersistito = coordinatoreDAO
+                    .trovaPerIdUtente(idCoordinatore)
+                    .orElseThrow(() -> new AssertionError(
+                            "La fixture deve avere un Coordinatore persistito per la comunità "
+                                    + idComunitaPrincipale
+                    ));
+            assertEquals(
+                    idComunitaPrincipale,
+                    coordinatorePersistito.getIdComunita(),
+                    "Il Coordinatore della fixture deve appartenere alla comunità selezionata"
+            );
+            assertTrue(
+                    codiceBeneficiario.contains(idUtente.toString()),
+                    "Il codice Beneficiario persistito deve contenere l'ID utente completo "
+                            + idUtente + "; codice=" + codiceBeneficiario
+            );
+            assertEquals(
+                    idComunitaPrincipale,
+                    idComunita,
+                    "Il Beneficiario deve essere associato alla comunità selezionata "
+                            + idComunitaPrincipale + "; comunità persistita=" + idComunita
+            );
 
             HttpResponse<String> minorenne = inviaRegistrazione(
                     csrf,
                     "dataNascita",
-                    LocalDate.now().minusYears(18).plusDays(1).toString(),
+                    dataRiferimento.minusYears(17).toString(),
                     emailMinorenne
             );
-            assertTrue(minorenne.statusCode() >= 400 && minorenne.statusCode() < 500);
-            assertEquals(0, conteggioBeneficiariConEmail(emailMinorenne));
+            assertTrue(
+                    minorenne.statusCode() >= 400 && minorenne.statusCode() < 500,
+                    "La registrazione della minorenne deve essere rifiutata; status="
+                            + minorenne.statusCode() + ", body=" + minorenne.body()
+            );
+            assertEquals(
+                    0,
+                    conteggioBeneficiariConEmail(emailMinorenne),
+                    "La richiesta rifiutata non deve creare un Beneficiario minorenne"
+            );
         } finally {
             jdbcTemplate.update(
                     "DELETE FROM utente_registrato WHERE email IN (?, ?)",
