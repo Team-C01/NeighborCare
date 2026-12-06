@@ -224,12 +224,14 @@ class AutenticazioneIntegrationTest {
         String emailMinorenne = "registration-age-invalid-" + suffisso + "@example.test";
         String csrf = tokenCsrf();
         LocalDate dataRiferimento = LocalDate.now();
+        LocalDate dataNascitaMaggiorenne = dataRiferimento.minusYears(20);
+        LocalDate dataNascitaMinorenne = dataRiferimento.minusYears(17);
 
         try {
             HttpResponse<String> maggiorenne = inviaRegistrazione(
                     csrf,
                     "dataNascita",
-                    dataRiferimento.minusYears(20).toString(),
+                    dataNascitaMaggiorenne.toString(),
                     emailMaggiorenne
             );
             assertTrue(
@@ -241,6 +243,15 @@ class AutenticazioneIntegrationTest {
                     1,
                     conteggioUtentiConEmail(emailMaggiorenne),
                     "L'utente maggiorenne deve essere persistito"
+            );
+            assertEquals(
+                    dataNascitaMaggiorenne,
+                    jdbcTemplate.queryForObject(
+                            "SELECT data_nascita FROM utente_registrato WHERE email = ?",
+                            LocalDate.class,
+                            emailMaggiorenne
+                    ),
+                    "La data di nascita inviata per il maggiorenne deve essere persistita"
             );
             assertEquals(
                     1,
@@ -300,13 +311,18 @@ class AutenticazioneIntegrationTest {
             HttpResponse<String> minorenne = inviaRegistrazione(
                     csrf,
                     "dataNascita",
-                    dataRiferimento.minusYears(17).toString(),
+                    dataNascitaMinorenne.toString(),
                     emailMinorenne
             );
             assertTrue(
                     minorenne.statusCode() >= 400 && minorenne.statusCode() < 500,
                     "La registrazione della minorenne deve essere rifiutata; status="
                             + minorenne.statusCode() + ", body=" + minorenne.body()
+            );
+            assertEquals(
+                    0,
+                    conteggioUtentiConEmail(emailMinorenne),
+                    "La richiesta rifiutata non deve creare un utente minorenne"
             );
             assertEquals(
                     0,
@@ -495,11 +511,14 @@ class AutenticazioneIntegrationTest {
         String indirizzo = campo.equals("indirizzo") ? valore : "Via Roma 12 Salerno";
         String emailRichiesta = campo.equals("email") ? valore : email;
         String password = campo.equals("password") ? valore : "Sicura-2026!";
+        String dataNascita = campo.equals("dataNascita")
+                ? valore
+                : "1990-01-01";
         String body = """
                 {
                   "nome": "%s",
                   "cognome": "%s",
-                  "dataNascita": "1990-01-01",
+                  "dataNascita": "%s",
                   "indirizzo": "%s",
                   "email": "%s",
                   "password": "%s",
@@ -508,6 +527,7 @@ class AutenticazioneIntegrationTest {
                 """.formatted(
                 escapeJson(nome),
                 escapeJson(cognome),
+                escapeJson(dataNascita),
                 escapeJson(indirizzo),
                 escapeJson(emailRichiesta),
                 escapeJson(password),
