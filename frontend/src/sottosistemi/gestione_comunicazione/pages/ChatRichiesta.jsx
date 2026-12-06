@@ -36,8 +36,14 @@ function dataOra(valore) {
 function ChatRichiesta({
   idRichiesta,
   codiceRichiesta,
+  nomeInterlocutore,
+  cognomeInterlocutore,
+  nomeNeighbor,
+  cognomeNeighbor,
   nomeBeneficiario,
   cognomeBeneficiario,
+  fallbackInterlocutore = 'Interlocutore',
+  fallbackIniziali = null,
   bozzaIniziale = '',
   onBozzaChange,
   onChiudi,
@@ -57,15 +63,19 @@ function ChatRichiesta({
   const textareaRef = useRef(null);
   const listaMessaggiRef = useRef(null);
   const [richiestaScroll, setRichiestaScroll] = useState(0);
-  const nomeCompletoBeneficiario = [nomeBeneficiario, cognomeBeneficiario]
+  const nomeCompletoInterlocutore = [
+    nomeInterlocutore ?? nomeNeighbor ?? nomeBeneficiario,
+    cognomeInterlocutore ?? cognomeNeighbor ?? cognomeBeneficiario,
+  ]
     .filter((parte) => typeof parte === 'string' && parte.trim())
     .map((parte) => parte.trim())
-    .join(' ') || 'Beneficiario';
-  const inizialiBeneficiario = inizialiPersona(
-    nomeBeneficiario,
-    cognomeBeneficiario,
-    'B',
-  );
+    .join(' ') || fallbackInterlocutore;
+  const inizialiInterlocutore = fallbackIniziali
+    ?? inizialiPersona(
+      nomeInterlocutore ?? nomeNeighbor ?? nomeBeneficiario,
+      cognomeInterlocutore ?? cognomeNeighbor ?? cognomeBeneficiario,
+      'I',
+    );
 
   useEffect(() => {
     let attivo = true;
@@ -175,10 +185,10 @@ function ChatRichiesta({
       <header className="chat-intestazione">
         <div className="chat-intestazione-beneficiario">
           <span className="chat-avatar-beneficiario" aria-hidden="true">
-            {inizialiBeneficiario}
+            {inizialiInterlocutore}
           </span>
           <div className="chat-dati-beneficiario">
-            <h1 id="titolo-chat-richiesta">{nomeCompletoBeneficiario}</h1>
+            <h1 id="titolo-chat-richiesta">{nomeCompletoInterlocutore}</h1>
             <p className="chat-codice-richiesta">{codiceRichiesta}</p>
           </div>
         </div>

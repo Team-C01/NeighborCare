@@ -182,11 +182,12 @@ function FasceRichiesta({ richiesta, compatta = false }) {
 /**
  * Mostra i dati riepilogativi di una richiesta in modo uniforme tra bacheca e dettagli.
  */
-function ContenutoRiepilogoRichiesta({
+export function ContenutoRiepilogoRichiesta({
   richiesta,
   oscuraCivico = true,
   mostraStato = false,
   mostraBeneficiario = false,
+  mostraNeighbor = false,
   compatto = false,
 }) {
   if (compatto) {
@@ -245,13 +246,33 @@ function ContenutoRiepilogoRichiesta({
           </div>
         </div>
       )}
+      {mostraNeighbor && richiesta.nomeNeighbor && (
+        <div className="bacheca-beneficiario-riga">
+          <span className="bacheca-avatar-beneficiario bacheca-avatar-beneficiario--piccolo" aria-hidden="true">
+            {inizialiPersona(
+              richiesta.nomeNeighbor,
+              richiesta.cognomeNeighbor,
+              'N',
+            )}
+          </span>
+          <div>
+            <strong className="bacheca-beneficiario-nome">
+              {richiesta.nomeNeighbor} {richiesta.cognomeNeighbor}
+            </strong>
+            <span className="bacheca-beneficiario-codice">Neighbor</span>
+          </div>
+        </div>
+      )}
       {richiesta.tipologiaCommissione && (
         <strong className="bacheca-riepilogo-titolo">{richiesta.tipologiaCommissione}</strong>
       )}
       {richiesta.descrizione && (
         <p className="bacheca-dettaglio-descrizione">{richiesta.descrizione}</p>
       )}
-      <FasceRichiesta richiesta={richiesta} />
+      {(richiesta.dataRitiro || richiesta.inizioFasciaRitiro || richiesta.fineFasciaRitiro
+        || richiesta.dataConsegna || richiesta.inizioFasciaConsegna || richiesta.fineFasciaConsegna) && (
+        <FasceRichiesta richiesta={richiesta} />
+      )}
       <PercorsoRichiesta
         luogoRitiro={richiesta.luogoRitiro}
         luogoConsegna={richiesta.luogoConsegna}
@@ -819,8 +840,9 @@ function BachecaRichieste({ identita, sezione = 'tutte', onTornaDashboard }) {
         <ChatRichiesta
           idRichiesta={richiestaChat.idRichiesta}
           codiceRichiesta={richiestaChat.codiceRichiesta}
-          nomeBeneficiario={dettagliChat?.nomeBeneficiario}
-          cognomeBeneficiario={dettagliChat?.cognomeBeneficiario}
+          nomeInterlocutore={dettagliChat?.nomeBeneficiario}
+          cognomeInterlocutore={dettagliChat?.cognomeBeneficiario}
+          fallbackInterlocutore="Beneficiario"
           bozzaIniziale={bozzeChat[richiestaChat.idRichiesta] || ''}
           onBozzaChange={(bozza) => setBozzeChat((precedenti) => ({
             ...precedenti,
