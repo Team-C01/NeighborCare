@@ -22,12 +22,6 @@ public class RegistrazioneService {
     private static final Pattern NOME_VALIDO = Pattern.compile("^[a-zA-ZÀ-ÖØ-öø-ÿ' -]{2,50}$");
     private static final Pattern INDIRIZZO_VALIDO = Pattern.compile("^[a-zA-Z0-9/' ,\\-]{4,100}$");
     private static final Pattern EMAIL_CARATTERI_VALIDI = Pattern.compile("^[a-zA-Z0-9._+@-]{6,100}$");
-    private static final Pattern EMAIL_VALIDO = Pattern.compile(
-        "^[A-Za-z0-9]+(?:[._+-][A-Za-z0-9]+)*"
-            + "@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
-            + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*"
-            + "\\.[A-Za-z]{2,}$"
-    );
     private static final Pattern PASSWORD_VALIDO = Pattern.compile(
         "^[a-zA-Z0-9 !\"#$%&'()*+,\\-./:;<=>?@\\[\\\\\\]^_`{|}~]{8,60}$"
     );
@@ -106,13 +100,94 @@ public class RegistrazioneService {
         }
         validaTesto(dati.indirizzo(), "L'indirizzo", 4, 100, INDIRIZZO_VALIDO);
         validaTesto(dati.email(), "L'email", 6, 100, EMAIL_CARATTERI_VALIDI);
-        if (!EMAIL_VALIDO.matcher(dati.email()).matches()) {
+        if (!emailValida(dati.email())) {
             throw nonValido("Inserisci un indirizzo email valido");
         }
         validaTesto(dati.password(), "La password", 8, 60, PASSWORD_VALIDO);
         if (dati.idComunita() == null || dati.idComunita() <= 0) {
             throw nonValido("La comunità è obbligatoria");
         }
+    }
+
+    private boolean emailValida(String email) {
+        int separatore = email.indexOf('@');
+        if (separatore <= 0
+            || separatore != email.lastIndexOf('@')
+            || separatore == email.length() - 1) {
+            return false;
+        }
+
+        String parteLocale = email.substring(0, separatore);
+        if (!parteLocaleValida(parteLocale)) {
+            return false;
+        }
+
+        String[] etichetteDominio = email.substring(separatore + 1).split("\\.", -1);
+        if (etichetteDominio.length < 2) {
+            return false;
+        }
+        for (int i = 0; i < etichetteDominio.length - 1; i++) {
+            if (!etichettaDominioValida(etichetteDominio[i])) {
+                return false;
+            }
+        }
+        return estensioneValida(etichetteDominio[etichetteDominio.length - 1]);
+    }
+
+    private boolean parteLocaleValida(String parteLocale) {
+        if (!carattereAlfanumericoAscii(parteLocale.charAt(0))
+            || !carattereAlfanumericoAscii(parteLocale.charAt(parteLocale.length() - 1))) {
+            return false;
+        }
+        for (int i = 0; i < parteLocale.length(); i++) {
+            char carattere = parteLocale.charAt(i);
+            if (carattereAlfanumericoAscii(carattere)) {
+                continue;
+            }
+            if ((carattere != '.' && carattere != '_' && carattere != '+' && carattere != '-')
+                || i == 0
+                || i == parteLocale.length() - 1
+                || !carattereAlfanumericoAscii(parteLocale.charAt(i - 1))
+                || !carattereAlfanumericoAscii(parteLocale.charAt(i + 1))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean etichettaDominioValida(String etichetta) {
+        if (etichetta.isEmpty()
+            || !carattereAlfanumericoAscii(etichetta.charAt(0))
+            || !carattereAlfanumericoAscii(etichetta.charAt(etichetta.length() - 1))) {
+            return false;
+        }
+        for (int i = 0; i < etichetta.length(); i++) {
+            char carattere = etichetta.charAt(i);
+            if (!carattereAlfanumericoAscii(carattere) && carattere != '-') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean estensioneValida(String estensione) {
+        if (estensione.length() < 2) {
+            return false;
+        }
+        for (int i = 0; i < estensione.length(); i++) {
+            char carattere = estensione.charAt(i);
+            if ((carattere < 'A' || carattere > 'Z')
+                && (carattere < 'a' || carattere > 'z')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean carattereAlfanumericoAscii(char carattere) {
+        return (carattere >= 'A' && carattere <= 'Z')
+            || (carattere >= 'a' && carattere <= 'z')
+            || (carattere >= '0' && carattere <= '9');
     }
 
     private void validaTesto(
