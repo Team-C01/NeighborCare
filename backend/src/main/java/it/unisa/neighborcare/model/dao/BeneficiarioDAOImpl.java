@@ -24,13 +24,22 @@ public class BeneficiarioDAOImpl implements BeneficiarioDAO {
     @Transactional
     public int inserisci(Beneficiario beneficiario) {
         int idUtente = utenteRegistratoDAO.inserisci(beneficiario);
+        beneficiario.setIdUtente(idUtente);
+        inserisciConUtenteEsistente(beneficiario);
+        return idUtente;
+    }
+
+    @Override
+    public void inserisciConUtenteEsistente(Beneficiario beneficiario) {
+        if (beneficiario.getIdUtente() == null) {
+            throw new IllegalArgumentException("L'id utente del Beneficiario è obbligatorio");
+        }
         jdbcTemplate.update(
             "INSERT INTO beneficiario(id_utente, codice_beneficiario, id_comunita) VALUES (?, ?, ?)",
-            idUtente,
+            beneficiario.getIdUtente(),
             beneficiario.getCodiceBeneficiario(),
             beneficiario.getIdComunita()
         );
-        return idUtente;
     }
 
     @Override

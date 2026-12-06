@@ -20,7 +20,9 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -37,6 +39,7 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.jspecify.annotations.NonNull;
 
 import it.unisa.neighborcare.model.dao.NeighborDAO;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
@@ -90,7 +93,7 @@ public class SecurityConfiguration {
         SecurityContextRepository securityContextRepository,
         CsrfTokenRepository csrfTokenRepository,
         NeighborDAO neighborDAO
-    ) throws Exception {
+    ) {
         http
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session.sessionCreationPolicy(
@@ -103,13 +106,19 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/registrazione").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/comunita/ricerca").permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint((request, response, exception) ->
+                .authenticationEntryPoint((@SuppressWarnings("unused") HttpServletRequest request,
+                    HttpServletResponse response,
+                    @SuppressWarnings("unused") AuthenticationException exception) ->
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED)
                 )
-                .accessDeniedHandler((request, response, exception) ->
+                .accessDeniedHandler((@SuppressWarnings("unused") HttpServletRequest request,
+                    HttpServletResponse response,
+                    @SuppressWarnings("unused") AccessDeniedException exception) ->
                     response.sendError(HttpServletResponse.SC_FORBIDDEN)
                 )
             )
@@ -129,21 +138,21 @@ public class SecurityConfiguration {
         }
 
         @Override
-        public CsrfToken generateToken(HttpServletRequest request) {
+        public @NonNull CsrfToken generateToken(@NonNull HttpServletRequest request) {
             return repositoryFor(request).generateToken(request);
         }
 
         @Override
         public void saveToken(
             CsrfToken token,
-            HttpServletRequest request,
-            HttpServletResponse response
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response
         ) {
             repositoryFor(request).saveToken(token, request, response);
         }
 
         @Override
-        public CsrfToken loadToken(HttpServletRequest request) {
+        public CsrfToken loadToken(@NonNull HttpServletRequest request) {
             return repositoryFor(request).loadToken(request);
         }
     }
@@ -154,16 +163,19 @@ public class SecurityConfiguration {
 
         @Override
         public void handle(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Supplier<CsrfToken> csrfToken
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response,
+            @NonNull Supplier<CsrfToken> csrfToken
         ) {
             xor.handle(request, response, csrfToken);
             csrfToken.get();
         }
 
         @Override
-        public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken csrfToken) {
+        public String resolveCsrfTokenValue(
+            @NonNull HttpServletRequest request,
+            @NonNull CsrfToken csrfToken
+        ) {
             String headerValue = request.getHeader(csrfToken.getHeaderName());
             return StringUtils.hasText(headerValue)
                 ? plain.resolveCsrfTokenValue(request, csrfToken)
@@ -180,9 +192,9 @@ public class SecurityConfiguration {
 
         @Override
         protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response,
+            @NonNull FilterChain filterChain
         ) throws ServletException, IOException {
             String path = request.getServletPath();
             if ("/api/auth/login".equals(path) || "/api/auth/logout".equals(path)) {

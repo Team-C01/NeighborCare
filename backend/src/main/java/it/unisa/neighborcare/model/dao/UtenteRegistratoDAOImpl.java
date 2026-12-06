@@ -3,7 +3,9 @@ package it.unisa.neighborcare.model.dao;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,7 +33,7 @@ public class UtenteRegistratoDAOImpl implements UtenteRegistratoDAO {
             ps.setString(2, utente.getCognome());
             ps.setObject(3, utente.getDataNascita());
             ps.setString(4, utente.getIndirizzo());
-            ps.setString(5, utente.getEmail());
+            ps.setString(5, utente.getEmail().toLowerCase(Locale.ROOT));
             ps.setString(6, utente.getPasswordHash());
             return ps;
         }, keyHolder);
@@ -55,7 +57,7 @@ public class UtenteRegistratoDAOImpl implements UtenteRegistratoDAO {
     @Override
     public Optional<UtenteRegistrato> trovaPerEmail(String email) {
         return jdbcTemplate.query(
-            "SELECT * FROM utente_registrato WHERE email = ?",
+            "SELECT * FROM utente_registrato WHERE lower(email) = lower(?)",
             rs -> rs.next() ? Optional.of(mappaUtente(rs)) : Optional.empty(),
             email
         );
@@ -65,7 +67,13 @@ public class UtenteRegistratoDAOImpl implements UtenteRegistratoDAO {
     public List<UtenteRegistrato> cercaNeighborPerNome(String nome) {
         return jdbcTemplate.query(
             "SELECT u.* FROM utente_registrato u JOIN neighbor n ON n.id_utente = u.id_utente WHERE u.nome ILIKE ?",
-            (rs, rowNum) -> mappaUtente(rs),
+            rs -> {
+                List<UtenteRegistrato> neighbors = new ArrayList<>();
+                while (rs.next()) {
+                    neighbors.add(mappaUtente(rs));
+                }
+                return neighbors;
+            },
             "%" + nome + "%"
         );
     }
