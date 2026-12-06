@@ -42,7 +42,7 @@ const valoriAiLimiti = [
   ['indirizzo minimo', 'indirizzo', 'Via1'],
   ['indirizzo massimo', 'indirizzo', 'V'.repeat(100)],
   ['indirizzo valido con slash', 'indirizzo', 'Zona San Carlo 41/B, Frosinone'],
-  ['email minimo', 'email', 'a@b.c1'],
+  ['email minimo', 'email', 'a@b.co'],
   ['email massimo', 'email', emailLunghezzaMassima],
   ['password minimo', 'password', 'Aa1!xxxx'],
   ['password massimo', 'password', 'Aa1!'.repeat(15)],

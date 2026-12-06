@@ -283,7 +283,7 @@ class AutenticazioneIntegrationTest {
                 {"indirizzo", "V".repeat(100)},
                 {"indirizzo", "Via Roma 26, Salerno"},
                 {"indirizzo", "Zona San Carlo 41/B, Frosinone"},
-                {"email", "a@b.c1"},
+                {"email", "a@b.co"},
                 {"email", "a".repeat(64) + "@" + "b".repeat(30) + ".test"},
                 {"password", "Aa1!xxxx"},
                 {"password", "Aa1!".repeat(15)},
