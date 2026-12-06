@@ -183,6 +183,69 @@ button:disabled {
   gap: 0.65rem;
 }
 
+.scheda-registrazione {
+  width: min(100%, 38rem);
+}
+
+.modulo-registrazione {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.modulo-registrazione label {
+  margin-top: 0.5rem;
+  font-weight: 700;
+}
+
+.modulo-registrazione input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid #66776f;
+  border-radius: 0.5rem;
+  color: #20332d;
+  background: #fff;
+}
+
+.campo-data-nascita {
+  position: relative;
+}
+
+.campo-data-nascita-placeholder {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  color: #53645d;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.risultati-comunita {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.opzione-comunita {
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid #dce5df;
+  border-radius: 0.5rem;
+  color: #20332d;
+  background: #f5f7f4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.opzione-comunita:hover {
+  background: #e7f0e9;
+}
+
 .modulo-login label {
   margin-top: 0.5rem;
   font-weight: 700;

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import DashboardRuolo from './components/DashboardRuolo.jsx';
 import PresentazioneRuoli from './components/PresentazioneRuoli';
 import LoginPage from './sottosistemi/gestione_utenti/pages/LoginPage.jsx';
+import RegistrazioneBeneficiarioPage from './sottosistemi/gestione_utenti/pages/RegistrazioneBeneficiarioPage.jsx';
 import {
   effettuaLogin,
   effettuaLogout,
   ottieniIdentitaCorrente,
 } from './sottosistemi/gestione_utenti/services/autenticazioneService.js';
+import { registraBeneficiario } from './sottosistemi/gestione_utenti/services/registrazioneService.js';
 
 const RUOLI_SUPPORTATI = new Set(['BENEFICIARIO', 'NEIGHBOR', 'COORDINATORE']);
 
@@ -14,6 +16,7 @@ function App() {
   const [stato, setStato] = useState('caricamento');
   const [identita, setIdentita] = useState(null);
   const [mostraLogin, setMostraLogin] = useState(false);
+  const [mostraRegistrazione, setMostraRegistrazione] = useState(false);
   const [errore, setErrore] = useState('');
   const [logoutInCorso, setLogoutInCorso] = useState(false);
 
@@ -92,6 +95,26 @@ function App() {
     }
   }
 
+  async function gestisciRegistrazione(dati) {
+    setErrore('');
+    try {
+      const utente = await registraBeneficiario(dati);
+      aggiornaIdentita(utente);
+      setMostraRegistrazione(false);
+      setMostraLogin(false);
+    } catch (erroreRegistrazione) {
+      if (erroreRegistrazione?.status === 409) {
+        setErrore('Questo indirizzo email è già registrato.');
+      } else if (erroreRegistrazione?.status === 400) {
+        setErrore('I dati non sono validi. Controlla i campi e la comunità selezionata.');
+      } else if (erroreRegistrazione instanceof TypeError) {
+        setErrore('Errore di rete durante la registrazione. Controlla la connessione e riprova.');
+      } else {
+        setErrore('Registrazione non riuscita. Riprova tra poco.');
+      }
+    }
+  }
+
   async function gestisciLogout() {
     setLogoutInCorso(true);
     setErrore('');
@@ -125,9 +148,29 @@ function App() {
     return (
       <LoginPage
         onLogin={gestisciLogin}
+        onRegister={() => {
+          setErrore('');
+          setMostraLogin(false);
+          setMostraRegistrazione(true);
+        }}
         onBack={() => {
           setMostraLogin(false);
           setErrore('');
+        }}
+        errore={errore}
+      />
+    );
+  }
+
+  if (mostraRegistrazione) {
+    return (
+      <RegistrazioneBeneficiarioPage
+        onRegistrazione={gestisciRegistrazione}
+        onClearError={() => setErrore('')}
+        onLogin={() => {
+          setErrore('');
+          setMostraRegistrazione(false);
+          setMostraLogin(true);
         }}
         errore={errore}
       />
@@ -157,7 +200,10 @@ function App() {
           className="pulsante-primario"
           type="button"
           disabled={stato !== 'anonimo'}
-          onClick={() => setMostraLogin(true)}
+          onClick={() => {
+            setErrore('');
+            setMostraLogin(true);
+          }}
         >
           {stato === 'caricamento' ? 'Verifica in corso…' : 'Accedi'}
         </button>

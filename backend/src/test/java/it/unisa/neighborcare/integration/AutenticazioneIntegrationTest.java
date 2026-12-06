@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -156,6 +158,141 @@ class AutenticazioneIntegrationTest {
         assertTrue(richiestaDAO.assegnaNeighbor(idRichiesta, idNeighbor));
     }
 
+    @Test
+    @DisplayName("Issue #112: la registrazione rifiuta email duplicate senza scritture parziali")
+    void registrazioneBeneficiarioRifiutaEmailDuplicateCaseInsensitiveInModoAtomico()
+            throws Exception {
+        String email = "registration-" + suffisso + "@example.test";
+        String csrf = tokenCsrf();
+        String body = """
+                {
+                  "nome": "Èlia Maria",
+                  "cognome": "Della Válle",
+                  "dataNascita": "1990-01-01",
+                  "indirizzo": "Via Roma 12 Salerno",
+                  "email": "%s",
+                  "password": "Sicura-2026!",
+                  "idComunita": %d
+                }
+                """.formatted(email, idComunitaPrincipale);
+
+        try {
+            HttpResponse<String> primaRegistrazione =
+                    richiesta("POST", "/api/auth/registrazione", body, null, csrf);
+            assertTrue(
+                    primaRegistrazione.statusCode() >= 200
+                            && primaRegistrazione.statusCode() < 300,
+                    "La registrazione valida deve riuscire: " + primaRegistrazione.body()
+            );
+            assertEquals(1, conteggioUtentiConEmail(email));
+            assertEquals(1, conteggioBeneficiariConEmail(email));
+
+            String emailConCapitalizzazioneDiversa = email.toUpperCase(java.util.Locale.ROOT);
+            String bodyDuplicato = body.replace(email, emailConCapitalizzazioneDiversa);
+            HttpResponse<String> duplicato = richiesta(
+                    "POST", "/api/auth/registrazione", bodyDuplicato, null, csrf
+            );
+
+            assertTrue(
+                    duplicato.statusCode() >= 400 && duplicato.statusCode() < 500,
+                    "L'email duplicata senza distinzione di maiuscole/minuscole deve essere "
+                            + "rifiutata come input non valido: " + duplicato.statusCode()
+            );
+            assertEquals(1, conteggioUtentiConEmail(email));
+            assertEquals(1, conteggioBeneficiariConEmail(email));
+        } finally {
+            jdbcTemplate.update(
+                    "DELETE FROM utente_registrato WHERE lower(email) = lower(?)",
+                    email
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("Issue #112: la registrazione rispetta i limiti inclusivi dei campi")
+    void registrazioneBeneficiarioRispettaLimitiMinimiEMassimi()
+            throws Exception {
+        String csrf = tokenCsrf();
+        String[][] casiValidi = {
+                {"nome", "Al"},
+                {"nome", "A".repeat(50)},
+                {"cognome", "Li"},
+                {"cognome", "L".repeat(50)},
+                {"indirizzo", "Via1"},
+                {"indirizzo", "V".repeat(100)},
+                {"indirizzo", "Via Roma 26, Salerno"},
+                {"indirizzo", "Zona San Carlo 41/B, Frosinone"},
+                {"email", "a@b.c1"},
+                {"email", "a".repeat(64) + "@" + "b".repeat(30) + ".test"},
+                {"password", "Aa1!xxxx"},
+                {"password", "Aa1!".repeat(25)}
+        };
+        String[][] casiNonValidi = {
+                {"nome", "A"},
+                {"nome", "A".repeat(51)},
+                {"cognome", "L"},
+                {"cognome", "L".repeat(51)},
+                {"indirizzo", "Via"},
+                {"indirizzo", "V".repeat(101)},
+                {"indirizzo", "Via Roma 26 @ Salerno"},
+                {"email", "a@b.c"},
+                {"email", "a".repeat(64) + "@" + "b".repeat(31) + ".test"},
+                {"password", "Aa1!xxx"},
+                {"password", "Aa1!".repeat(25) + "x"}
+        };
+        java.util.List<String> emailDaEliminare = new java.util.ArrayList<>();
+
+        try {
+            int indice = 0;
+            for (String[] caso : casiValidi) {
+                String email = caso[0].equals("email")
+                        ? caso[1]
+                        : "registration-boundary-" + suffisso + "-" + indice
+                                + "@example.test";
+                emailDaEliminare.add(email);
+                HttpResponse<String> response = inviaRegistrazione(
+                        csrf, caso[0], caso[1], email
+                );
+
+                assertTrue(
+                        response.statusCode() >= 200 && response.statusCode() < 300,
+                        "Il valore al limite incluso del campo " + caso[0]
+                                + " deve essere accettato: " + response.body()
+                );
+                assertEquals(1, conteggioUtentiConEmail(email));
+                assertEquals(1, conteggioBeneficiariConEmail(email));
+                indice++;
+            }
+
+            indice = 0;
+            for (String[] caso : casiNonValidi) {
+                String email = caso[0].equals("email")
+                        ? caso[1]
+                        : "registration-invalid-" + suffisso + "-" + indice + "@example.test";
+                emailDaEliminare.add(email);
+                HttpResponse<String> response = inviaRegistrazione(
+                        csrf, caso[0], caso[1], email
+                );
+
+                assertTrue(
+                        response.statusCode() >= 400 && response.statusCode() < 500,
+                        "Il valore fuori limite del campo " + caso[0]
+                                + " deve essere rifiutato, status: " + response.statusCode()
+                );
+                assertEquals(0, conteggioUtentiConEmail(email));
+                assertEquals(0, conteggioBeneficiariConEmail(email));
+                indice++;
+            }
+        } finally {
+            for (String email : emailDaEliminare) {
+                jdbcTemplate.update(
+                        "DELETE FROM utente_registrato WHERE lower(email) = lower(?)",
+                        email
+                );
+            }
+        }
+    }
+
     @AfterEach
     void rimuoveFixtureSintetiche() {
         SecurityContextHolder.clearContext();
@@ -183,6 +320,62 @@ class AutenticazioneIntegrationTest {
         );
     }
 
+    private int conteggioUtentiConEmail(String email) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM utente_registrato WHERE lower(email) = lower(?)",
+                Integer.class,
+                email
+        ));
+    }
+
+    private int conteggioBeneficiariConEmail(String email) {
+        return Objects.requireNonNull(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM beneficiario b
+                JOIN utente_registrato u ON u.id_utente = b.id_utente
+                WHERE lower(u.email) = lower(?)
+                """,
+                Integer.class,
+                email
+        ));
+    }
+
+    private HttpResponse<String> inviaRegistrazione(
+            String csrf,
+            String campo,
+            String valore,
+            String email
+    ) throws Exception {
+        String nome = campo.equals("nome") ? valore : "Èlia Maria";
+        String cognome = campo.equals("cognome") ? valore : "Della Válle";
+        String indirizzo = campo.equals("indirizzo") ? valore : "Via Roma 12 Salerno";
+        String emailRichiesta = campo.equals("email") ? valore : email;
+        String password = campo.equals("password") ? valore : "Sicura-2026!";
+        String body = """
+                {
+                  "nome": "%s",
+                  "cognome": "%s",
+                  "dataNascita": "1990-01-01",
+                  "indirizzo": "%s",
+                  "email": "%s",
+                  "password": "%s",
+                  "idComunita": %d
+                }
+                """.formatted(
+                escapeJson(nome),
+                escapeJson(cognome),
+                escapeJson(indirizzo),
+                escapeJson(emailRichiesta),
+                escapeJson(password),
+                idComunitaPrincipale
+        );
+        return richiesta("POST", "/api/auth/registrazione", body, null, csrf);
+    }
+
+    private String escapeJson(String valore) {
+        return valore.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
     @Test
     @DisplayName("TC_B_15.1, TC_NB_06.1: identità assente e credenziali errate sono respinte")
     void respingeIdentitaAssenteECredenzialiNonValide() throws Exception {
@@ -198,13 +391,12 @@ class AutenticazioneIntegrationTest {
                 richiesta("POST", "/api/auth/logout", null, null, null);
         assertEquals(401, logoutSenzaCsrf.statusCode());
 
-        HttpResponse<String> emailInesistente = login(
-                "inesistente-" + suffisso + "@example.test", PASSWORD, csrf, null
-        );
+        HttpResponse<String> emailInesistente =
+                login("inesistente-" + suffisso + "@example.test", PASSWORD, csrf);
         HttpResponse<String> passwordErrata =
-                login(emailBeneficiario, "password-errata", csrf, null);
+                login(emailBeneficiario, "password-errata", csrf);
         HttpResponse<String> neighborNonVerificato =
-                login(emailNeighborInAttesa, PASSWORD, csrf, null);
+                login(emailNeighborInAttesa, PASSWORD, csrf);
 
         assertEquals(401, emailInesistente.statusCode());
         assertEquals(401, passwordErrata.statusCode());
@@ -221,15 +413,14 @@ class AutenticazioneIntegrationTest {
         assertLoginRuolo(emailNeighbor, idNeighbor, "NEIGHBOR", csrf);
         assertLoginRuolo(emailCoordinatore, idCoordinatore, "COORDINATORE", csrf);
 
-        String hash = jdbcTemplate.queryForObject(
+        String hash = Objects.requireNonNull(jdbcTemplate.queryForObject(
                 "SELECT password_hash FROM utente_registrato WHERE email = ?",
                 String.class,
                 emailBeneficiario
-        );
-        assertNotNull(hash);
+        ));
         assertTrue(hash.startsWith("$2"));
         assertTrue(passwordEncoder.matches(PASSWORD, hash));
-        assertFalse(hash.equals(PASSWORD));
+        assertNotEquals(PASSWORD, hash);
 
         jdbcTemplate.update(
                 "UPDATE utente_registrato SET password_hash = ? WHERE email = ?",
@@ -237,7 +428,7 @@ class AutenticazioneIntegrationTest {
                 emailBeneficiario
         );
         HttpResponse<String> plainPasswordFallback =
-                login(emailBeneficiario, PASSWORD, csrf, null);
+                login(emailBeneficiario, PASSWORD, csrf);
         assertEquals(401, plainPasswordFallback.statusCode());
     }
 
@@ -245,7 +436,7 @@ class AutenticazioneIntegrationTest {
     @DisplayName("TC_C_09.6/.7: logout richiede CSRF e invalida la sessione")
     void logoutProtettoDaCsrfInvalidaLaSessione() throws Exception {
         String csrf = tokenCsrf();
-        HttpResponse<String> login = login(emailBeneficiario, PASSWORD, csrf, null);
+        HttpResponse<String> login = login(emailBeneficiario, PASSWORD, csrf);
         assertEquals(200, login.statusCode());
         String sessionCookie = sessionCookie(login);
 
@@ -269,13 +460,14 @@ class AutenticazioneIntegrationTest {
                 richiesta("GET", "/api/auth/me", null, null, null);
         assertEquals(401, csrfBootstrap.statusCode());
         String csrfSetCookie = csrfBootstrap.headers().allValues("Set-Cookie").stream()
+                .map(Objects::requireNonNull)
                 .filter(value -> value.startsWith(CSRF_COOKIE + "="))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Cookie CSRF non emesso"));
         assertFalse(csrfSetCookie.toLowerCase().contains("httponly"));
 
         String csrf = valoreCookie(csrfSetCookie);
-        HttpResponse<String> response = login(emailNeighbor, PASSWORD, csrf, null);
+        HttpResponse<String> response = login(emailNeighbor, PASSWORD, csrf);
 
         assertEquals(200, response.statusCode());
         String setCookie = cookieDiSessione(response);
@@ -306,13 +498,14 @@ class AutenticazioneIntegrationTest {
         );
         assertEquals(401, csrfBootstrap.statusCode());
         String csrfSetCookie = csrfBootstrap.headers().allValues("Set-Cookie").stream()
+                .map(Objects::requireNonNull)
                 .filter(value -> value.startsWith(CSRF_COOKIE + "="))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Cookie CSRF non emesso"));
         assertTrue(csrfSetCookie.toLowerCase().contains("; secure"));
 
         HttpResponse<String> response = login(
-                emailNeighbor, PASSWORD, valoreCookie(csrfSetCookie), null, true
+                emailNeighbor, PASSWORD, valoreCookie(csrfSetCookie), true
         );
 
         assertEquals(200, response.statusCode());
@@ -383,7 +576,7 @@ class AutenticazioneIntegrationTest {
     @DisplayName("TC_C_09.6/.7: disattivazione revoca la sessione HTTP Neighbor")
     void neighborDisattivatoVieneRevocatoSullaSessioneAttiva() throws Exception {
         String csrf = tokenCsrf();
-        HttpResponse<String> login = login(emailNeighbor, PASSWORD, csrf, null);
+        HttpResponse<String> login = login(emailNeighbor, PASSWORD, csrf);
         assertEquals(200, login.statusCode());
         String sessionCookie = sessionCookie(login);
 
@@ -404,17 +597,17 @@ class AutenticazioneIntegrationTest {
             String ruolo,
             String csrf
     ) throws Exception {
-        HttpResponse<String> response = login(email, PASSWORD, csrf, null);
+        HttpResponse<String> response = login(email, PASSWORD, csrf);
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("\"idUtente\":" + idUtente));
         assertTrue(response.body().contains("\"ruolo\":\"" + ruolo + "\""));
         assertFalse(response.body().contains("passwordHash"));
         assertFalse(response.body().contains("password_hash"));
-        String hash = jdbcTemplate.queryForObject(
+        String hash = Objects.requireNonNull(jdbcTemplate.queryForObject(
                 "SELECT password_hash FROM utente_registrato WHERE email = ?",
                 String.class,
                 email
-        );
+        ));
         assertTrue(hash.startsWith("$2"));
         assertTrue(passwordEncoder.matches(PASSWORD, hash));
         assertFalse(response.body().contains(hash));
@@ -431,6 +624,7 @@ class AutenticazioneIntegrationTest {
         );
         assertEquals(401, response.statusCode());
         String setCookie = response.headers().allValues("Set-Cookie").stream()
+                .map(Objects::requireNonNull)
                 .filter(value -> value.startsWith(CSRF_COOKIE + "="))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Cookie CSRF non emesso"));
@@ -440,23 +634,21 @@ class AutenticazioneIntegrationTest {
     private HttpResponse<String> login(
             String email,
             String password,
-            String csrf,
-            String sessionCookie
+            String csrf
     ) throws Exception {
-        return login(email, password, csrf, sessionCookie, false);
+        return login(email, password, csrf, false);
     }
 
     private HttpResponse<String> login(
             String email,
             String password,
             String csrf,
-            String sessionCookie,
             boolean richiestaHttps
     ) throws Exception {
         String body = """
                 {"email":"%s","password":"%s"}
                 """.formatted(email, password);
-        return richiesta("POST", "/api/auth/login", body, sessionCookie, csrf, richiestaHttps);
+        return richiesta("POST", "/api/auth/login", body, null, csrf, richiestaHttps);
     }
 
     private HttpResponse<String> richiesta(
@@ -511,6 +703,7 @@ class AutenticazioneIntegrationTest {
 
     private String cookieDiSessione(HttpResponse<String> response) {
         return response.headers().allValues("Set-Cookie").stream()
+                .map(Objects::requireNonNull)
                 .filter(value -> value.startsWith("JSESSIONID="))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Cookie di sessione non emesso"));
