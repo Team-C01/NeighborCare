@@ -5,8 +5,10 @@ import it.unisa.neighborcare.model.dao.ComunitaDAO;
 import it.unisa.neighborcare.model.dao.CoordinatoreDAO;
 import it.unisa.neighborcare.model.dao.NeighborDAO;
 import it.unisa.neighborcare.model.dao.RichiestaDAO;
+import it.unisa.neighborcare.model.dao.UtenteRegistratoDAO;
 import it.unisa.neighborcare.model.entity.Beneficiario;
 import it.unisa.neighborcare.model.entity.Comunita;
+import it.unisa.neighborcare.model.entity.ComunitaConCoordinatore;
 import it.unisa.neighborcare.model.entity.Coordinatore;
 import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.model.entity.Richiesta;
@@ -20,6 +22,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -67,6 +71,9 @@ class AutenticazioneIntegrationTest {
 
     @Autowired
     private NeighborDAO neighborDAO;
+
+    @Autowired
+    private UtenteRegistratoDAO utenteRegistratoDAO;
 
     @Autowired
     private BeneficiarioDAO beneficiarioDAO;
@@ -374,10 +381,13 @@ class AutenticazioneIntegrationTest {
                 {"indirizzo", "Via"},
                 {"indirizzo", "V".repeat(101)},
                 {"indirizzo", "Via Roma 26 @ Salerno"},
+                {"dataNascita", "1899-12-31"},
                 {"email", ""},
                 {"email", "a@b.c"},
                 {"email", "a@b.c1"},
                 {"email", "a..b@dominio.it"},
+                {"email", "a@@dominio.it"},
+                {"email", "a@dominio.it@altro.it"},
                 {"email", "a@-dominio.it"},
                 {"email", "a@dominio-.it"},
                 {"email", "a@dominio"},
@@ -387,6 +397,8 @@ class AutenticazioneIntegrationTest {
                 {"email", "a@dominio..it"},
                 {"email", ".a@dominio.it"},
                 {"email", "a.@dominio.it"},
+                {"email", "a$b@dominio.it"},
+                {"email", "éa@dominio.it"},
                 {"email", "a@dominio!.it"},
                 {"email", "a@dominioé.it"},
                 {"email", "a".repeat(64) + "@" + "b".repeat(31) + ".test"},
@@ -456,6 +468,250 @@ class AutenticazioneIntegrationTest {
                         email
                 );
             }
+        }
+    }
+
+    @Test
+    @DisplayName("La registrazione rifiuta i campi obbligatori nulli senza persistenza parziale")
+    void registrazioneRifiutaCampiObbligatoriNulliSenzaScritture() throws Exception {
+        String csrf = tokenCsrf();
+        String[] campiObbligatori = {
+                "nome", "cognome", "dataNascita", "indirizzo", "email", "password"
+        };
+        java.util.List<String> emailUnivoche = new java.util.ArrayList<>();
+
+        try {
+            HttpResponse<String> datiNulli = richiesta(
+                    "POST", "/api/auth/registrazione", "null", null, csrf
+            );
+            assertTrue(datiNulli.statusCode() >= 400 && datiNulli.statusCode() < 500);
+
+            for (String campo : campiObbligatori) {
+                String email = "registration-null-" + campo + "-" + suffisso + "@example.test";
+                emailUnivoche.add(email);
+                HttpResponse<String> response = richiesta(
+                        "POST",
+                        "/api/auth/registrazione",
+                        bodyRegistrazioneConCampoNullo(campo, email, idComunitaPrincipale),
+                        null,
+                        csrf
+                );
+
+                assertTrue(
+                        response.statusCode() >= 400 && response.statusCode() < 500,
+                        "Il campo " + campo + " nullo deve essere rifiutato"
+                );
+                if (!campo.equals("email")) {
+                    assertEquals(0, conteggioUtentiConEmail(email));
+                    assertEquals(0, conteggioBeneficiariConEmail(email));
+                }
+            }
+
+            String emailComunitaNonValida = "null-community-" + suffisso + "@example.test";
+            HttpResponse<String> comunitaNulla = richiesta(
+                    "POST",
+                    "/api/auth/registrazione",
+                    bodyRegistrazioneConCampoNullo(
+                            "idComunita", emailComunitaNonValida, null
+                    ),
+                    null,
+                    csrf
+            );
+            assertTrue(comunitaNulla.statusCode() >= 400 && comunitaNulla.statusCode() < 500);
+            assertEquals(0, conteggioUtentiConEmail(emailComunitaNonValida));
+            assertEquals(0, conteggioBeneficiariConEmail(emailComunitaNonValida));
+
+            String emailComunitaInesistente = "missing-community-" + suffisso
+                    + "@example.test";
+            HttpResponse<String> comunitaInesistente = richiesta(
+                    "POST",
+                    "/api/auth/registrazione",
+                    bodyRegistrazioneConCampoNullo(
+                            "idComunita", emailComunitaInesistente, -1
+                    ),
+                    null,
+                    csrf
+            );
+            assertTrue(
+                    comunitaInesistente.statusCode() >= 400
+                            && comunitaInesistente.statusCode() < 500
+            );
+            assertEquals(0, conteggioUtentiConEmail(emailComunitaInesistente));
+            assertEquals(0, conteggioBeneficiariConEmail(emailComunitaInesistente));
+
+            int idComunitaSenzaCoordinatore = comunitaDAO.inserisci(
+                    nuovaComunita("auth-no-coordinator-" + suffisso)
+            );
+            String emailSenzaCoordinatore = "no-coordinator-" + suffisso + "@example.test";
+            HttpResponse<String> senzaCoordinatore = richiesta(
+                    "POST",
+                    "/api/auth/registrazione",
+                    bodyRegistrazioneConCampoNullo(
+                            null, emailSenzaCoordinatore, idComunitaSenzaCoordinatore
+                    ),
+                    null,
+                    csrf
+            );
+            assertTrue(
+                    senzaCoordinatore.statusCode() >= 400
+                            && senzaCoordinatore.statusCode() < 500
+            );
+            assertEquals(0, conteggioUtentiConEmail(emailSenzaCoordinatore));
+            assertEquals(0, conteggioBeneficiariConEmail(emailSenzaCoordinatore));
+        } finally {
+            for (String email : emailUnivoche) {
+                jdbcTemplate.update(
+                        "DELETE FROM utente_registrato WHERE lower(email) = lower(?)",
+                        email
+                );
+            }
+            jdbcTemplate.update(
+                    "DELETE FROM utente_registrato WHERE email IN (?, ?, ?, ?)",
+                    "null-comunita-" + suffisso + "@example.test",
+                    "null-community-" + suffisso + "@example.test",
+                    "missing-community-" + suffisso + "@example.test",
+                    "no-coordinator-" + suffisso + "@example.test"
+            );
+            jdbcTemplate.update(
+                    "DELETE FROM comunita WHERE identificativo = ?",
+                    "auth-no-coordinator-" + suffisso
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("La ricerca DAO restituisce comunità mappate entro il limite previsto")
+    void ricercaComunitaMappaRisultatiEscapaTerminiEVincolaIlLimite() {
+        String termineUnivoco = "ricerca-" + suffisso;
+        List<String> identificativi = new ArrayList<>();
+        List<String> emailCoordinatori = new ArrayList<>();
+
+        assertTrue(comunitaDAO.cercaPerParole(List.of()).isEmpty());
+        assertTrue(comunitaDAO.cercaPerParole(List.of("inesistente-" + suffisso)).isEmpty());
+
+        try {
+            for (int indice = 0; indice < 21; indice++) {
+                String identificativo = "search-" + suffisso + "-" + indice;
+                String nome = termineUnivoco + " ordinata " + indice;
+                String email = "search-coordinator-" + suffisso + "-" + indice
+                        + "@example.test";
+                identificativi.add(identificativo);
+                emailCoordinatori.add(email);
+                Comunita comunita = nuovaComunita(identificativo);
+                comunita.setNome(nome);
+                int idComunita = comunitaDAO.inserisci(comunita);
+                Coordinatore coordinatore = nuovoCoordinatore(email, idComunita);
+                coordinatoreDAO.inserisci(coordinatore);
+            }
+
+            List<ComunitaConCoordinatore> risultatiUnaParola =
+                    comunitaDAO.cercaPerParole(List.of(termineUnivoco));
+            List<ComunitaConCoordinatore> risultatiPiuParole =
+                    comunitaDAO.cercaPerParole(List.of(termineUnivoco, "ordinata"));
+            assertEquals(20, risultatiUnaParola.size());
+            assertEquals(20, risultatiPiuParole.size());
+            assertTrue(risultatiPiuParole.stream().allMatch(
+                    risultato -> risultato.nome().startsWith(termineUnivoco)
+                            && risultato.nomeCoordinatore().equals("Coordinatore")
+                            && risultato.cognomeCoordinatore().equals("Sintetico")
+            ));
+            List<String> nomiRisultati = risultatiPiuParole.stream()
+                    .map(ComunitaConCoordinatore::nome)
+                    .toList();
+            assertEquals(
+                    nomiRisultati.stream().sorted().toList(),
+                    nomiRisultati
+            );
+
+            String identificativoSpeciale = "search-special-" + suffisso;
+            String nomeSpeciale = "literal%_! " + suffisso;
+            String emailSpeciale = "search-special-coordinator-" + suffisso + "@example.test";
+            Comunita comunitaSpeciale = nuovaComunita(identificativoSpeciale);
+            comunitaSpeciale.setNome(nomeSpeciale);
+            int idComunitaSpeciale = comunitaDAO.inserisci(comunitaSpeciale);
+            coordinatoreDAO.inserisci(nuovoCoordinatore(emailSpeciale, idComunitaSpeciale));
+            identificativi.add(identificativoSpeciale);
+            emailCoordinatori.add(emailSpeciale);
+
+            List<ComunitaConCoordinatore> risultatiSpeciali =
+                    comunitaDAO.cercaPerParole(List.of("literal%_!", suffisso));
+            assertEquals(
+                    List.of(new ComunitaConCoordinatore(
+                            idComunitaSpeciale,
+                            nomeSpeciale,
+                            "Coordinatore",
+                            "Sintetico"
+                    )),
+                    risultatiSpeciali
+            );
+        } finally {
+            for (String email : emailCoordinatori) {
+                jdbcTemplate.update(
+                        "DELETE FROM utente_registrato WHERE email = ?",
+                        email
+                );
+            }
+            for (String identificativo : identificativi) {
+                jdbcTemplate.update(
+                        "DELETE FROM comunita WHERE identificativo = ?",
+                        identificativo
+                );
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("La ricerca DAO restituisce e mappa tutti i Neighbor corrispondenti")
+    void ricercaNeighborMappaRisultatiEListaCompleta() {
+        String termineUnivoco = "neighbor-search-" + suffisso;
+        String emailPrimo = termineUnivoco + "-primo@example.test";
+        String emailSecondo = termineUnivoco + "-secondo@example.test";
+
+        assertTrue(utenteRegistratoDAO.cercaNeighborPerNome(termineUnivoco).isEmpty());
+
+        try {
+            Neighbor primo = nuovoNeighbor(
+                    emailPrimo,
+                    "SEARCH-" + suffisso,
+                    idComunitaPrincipale,
+                    StatoNeighbor.VERIFICATO
+            );
+            primo.setNome(termineUnivoco);
+            int idPrimo = neighborDAO.inserisci(primo);
+            Neighbor secondo = nuovoNeighbor(
+                    emailSecondo,
+                    "SEARCH-SECOND-" + suffisso,
+                    idComunitaPrincipale,
+                    StatoNeighbor.VERIFICATO
+            );
+            secondo.setNome(termineUnivoco);
+            int idSecondo = neighborDAO.inserisci(secondo);
+
+            var risultati = utenteRegistratoDAO.cercaNeighborPerNome(termineUnivoco);
+
+            assertEquals(2, risultati.size());
+            assertTrue(risultati.stream().anyMatch(
+                    utente -> utente.getIdUtente().equals(idPrimo)
+            ));
+            assertTrue(risultati.stream().anyMatch(
+                    utente -> utente.getIdUtente().equals(idSecondo)
+            ));
+            assertTrue(risultati.stream().allMatch(
+                    utente -> utente.getNome().equals(termineUnivoco)
+                            && utente.getCognome().equals("Sintetico")
+            ));
+            assertTrue(risultati.stream().anyMatch(
+                    utente -> utente.getEmail().equals(emailPrimo)
+            ));
+            assertTrue(risultati.stream().anyMatch(
+                    utente -> utente.getEmail().equals(emailSecondo)
+            ));
+        } finally {
+            jdbcTemplate.update(
+                    "DELETE FROM utente_registrato WHERE email IN (?, ?)",
+                    emailPrimo,
+                    emailSecondo
+            );
         }
     }
 
@@ -560,6 +816,51 @@ class AutenticazioneIntegrationTest {
 
     private String escapeJson(String valore) {
         return valore.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private String bodyRegistrazioneConCampoNullo(
+            String campoNullo,
+            String email,
+            Integer idComunita
+    ) {
+        String nome = campoNullo != null && campoNullo.equals("nome")
+                ? "null"
+                : "\"Èlia Maria\"";
+        String cognome = campoNullo != null && campoNullo.equals("cognome")
+                ? "null"
+                : "\"Della Válle\"";
+        String dataNascita = campoNullo != null && campoNullo.equals("dataNascita")
+                ? "null"
+                : "\"1990-01-01\"";
+        String indirizzo = campoNullo != null && campoNullo.equals("indirizzo")
+                ? "null"
+                : "\"Via Roma 12 Salerno\"";
+        String emailJson = campoNullo != null && campoNullo.equals("email")
+                ? "null"
+                : "\"" + escapeJson(email) + "\"";
+        String password = campoNullo != null && campoNullo.equals("password")
+                ? "null"
+                : "\"Sicura-2026!\"";
+        String comunitaJson = idComunita == null ? "null" : idComunita.toString();
+        return """
+                {
+                  "nome": %s,
+                  "cognome": %s,
+                  "dataNascita": %s,
+                  "indirizzo": %s,
+                  "email": %s,
+                  "password": %s,
+                  "idComunita": %s
+                }
+                """.formatted(
+                nome,
+                cognome,
+                dataNascita,
+                indirizzo,
+                emailJson,
+                password,
+                comunitaJson
+        );
     }
 
     @Test

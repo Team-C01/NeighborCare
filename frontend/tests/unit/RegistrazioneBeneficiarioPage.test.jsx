@@ -12,6 +12,7 @@ vi.mock(
 let container;
 let root;
 let onRegistrazione;
+let onClearError;
 
 const comunita = [{
   idComunita: 42,
@@ -77,7 +78,7 @@ function impostaValore(elemento, valore) {
   elemento.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-async function renderPagina() {
+async function renderPagina(errore = '') {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement('div');
   document.body.append(container);
@@ -88,8 +89,8 @@ async function renderPagina() {
       <RegistrazioneBeneficiarioPage
         onRegistrazione={onRegistrazione}
         onLogin={vi.fn()}
-        onClearError={vi.fn()}
-        errore=""
+        onClearError={onClearError}
+        errore={errore}
       />,
     );
   });
@@ -130,6 +131,7 @@ async function inviaModulo() {
 
 beforeEach(() => {
   onRegistrazione = vi.fn().mockResolvedValue(undefined);
+  onClearError = vi.fn();
   cercaComunita.mockResolvedValue(comunita);
 });
 
@@ -251,4 +253,84 @@ it('blocca l’invio quando mancano campi obbligatori e mostra feedback associat
     expect(container.querySelector(`#${idErrore}`)?.textContent.trim()).not.toBe('');
   }
   expect(onRegistrazione).not.toHaveBeenCalled();
+});
+
+it.each([
+  'Email già registrata.',
+  'Errore temporaneo durante la registrazione.',
+])('mostra il messaggio di registrazione ricevuto: %s', async (errore) => {
+  await renderPagina(errore);
+
+  expect(container.textContent).toContain(errore);
+});
+
+it.each([
+  ['dataNascita', 'invalid-date'],
+  ['email', 'indirizzo-non-valido'],
+])('mostra il feedback specifico per %s non valido', async (nomeCampo, valore) => {
+  await renderPagina();
+  await compilaDati({ ...datiValidi, [nomeCampo]: valore });
+  await inviaModulo();
+
+  const campo = container.querySelector(`[name="${nomeCampo}"]`);
+  expect(campo.getAttribute('aria-invalid')).toBe('true');
+  const idErrore = campo.getAttribute('aria-describedby');
+  expect(container.querySelector(`#${idErrore}`)?.textContent.trim()).not.toBe('');
+  expect(onRegistrazione).not.toHaveBeenCalled();
+});
+
+it('non invia il modulo valido finché non viene selezionata una comunità', async () => {
+  await renderPagina();
+  await compilaDati();
+  await inviaModulo();
+
+  expect(onRegistrazione).not.toHaveBeenCalled();
+  expect(
+    container.querySelector('#ricerca-comunita').getAttribute('aria-invalid'),
+  ).toBe('true');
+  expect(container.textContent.toLocaleLowerCase()).toContain('comunit');
+});
+
+it('gestisce il fallimento della ricerca delle comunità senza mostrare risultati', async () => {
+  cercaComunita.mockRejectedValueOnce(new TypeError('Ricerca non disponibile'));
+  await renderPagina();
+  await act(async () => {
+    impostaValore(
+      container.querySelector('#ricerca-comunita'),
+      'Comunità',
+    );
+  });
+  await act(async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+  });
+
+  expect(cercaComunita).toHaveBeenCalledOnce();
+  expect(container.querySelector('#risultati-comunita button')).toBeNull();
+  expect(
+    container.querySelector('[role="alert"], [role="status"]')?.textContent.trim(),
+  ).not.toBe('');
+});
+
+it('ignora la risposta della ricerca quando la pagina è stata smontata', async () => {
+  let completaRicerca;
+  cercaComunita.mockImplementationOnce(
+    () => new Promise((resolve) => { completaRicerca = resolve; }),
+  );
+  await renderPagina();
+  await act(async () => {
+    impostaValore(
+      container.querySelector('#ricerca-comunita'),
+      'Comunità',
+    );
+  });
+  await act(async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+  });
+  expect(cercaComunita).toHaveBeenCalledOnce();
+
+  await act(async () => root.unmount());
+  root = undefined;
+  await act(async () => completaRicerca(comunita));
+
+  expect(container.querySelector('#risultati-comunita button')).toBeNull();
 });
