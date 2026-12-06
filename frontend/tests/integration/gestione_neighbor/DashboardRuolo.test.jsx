@@ -19,15 +19,41 @@ vi.mock('../../../src/components/NavigazioneRuolo.jsx', () => ({
 }));
 
 vi.mock('../../../src/sottosistemi/gestione_richieste/pages/BachecaRichieste.jsx', () => ({
-  default: () => null,
+  default: ({ sezione, onTornaDashboard }) => (
+    <div data-testid="bacheca-richieste" data-sezione={sezione}>
+      <button type="button" onClick={onTornaDashboard}>Torna alla dashboard</button>
+    </div>
+  ),
+  ContenutoRiepilogoRichiesta: ({ richiesta }) => (
+    <p data-testid="riepilogo-richiesta">{richiesta.tipologiaCommissione}</p>
+  ),
 }));
 
 vi.mock('../../../src/sottosistemi/gestione_richieste/pages/NuovaRichiesta.jsx', () => ({
-  default: () => null,
+  default: ({ modalitaIniziale, onAnnulla, onCreata }) => (
+    <div data-testid="nuova-richiesta" data-modalita={modalitaIniziale}>
+      <button type="button" onClick={onAnnulla}>Annulla modulo</button>
+      <button
+        type="button"
+        onClick={() => onCreata({
+          codiceRichiesta: 'REQ-NUOVA',
+          stato: 'IN_ATTESA',
+        })}
+      >
+        Simula creazione
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('../../../src/sottosistemi/gestione_comunicazione/pages/ChatRichiesta.jsx', () => ({
-  default: () => null,
+  default: ({ bozzaIniziale, onBozzaChange, onChiudi }) => (
+    <div data-testid="chat-richiesta">
+      <output>{bozzaIniziale}</output>
+      <button type="button" onClick={() => onBozzaChange('bozza salvata')}>Aggiorna bozza</button>
+      <button type="button" onClick={onChiudi}>Chiudi chat</button>
+    </div>
+  ),
 }));
 
 vi.mock('../../../src/sottosistemi/gestione_neighbor/pages/ElencoNeighborInAttesa.jsx', () => ({
@@ -88,6 +114,47 @@ function elementiConTestoEsatto(testo) {
     (elemento) => elemento.children.length === 0
       && elemento.textContent.trim() === String(testo),
   );
+}
+
+async function cliccaPulsante(testo) {
+  const pulsante = [...container.querySelectorAll('button')]
+    .find((elemento) => `${elemento.textContent} ${elemento.getAttribute('aria-label') || ''}`
+      .toLocaleLowerCase()
+      .includes(testo.toLocaleLowerCase()));
+  expect(pulsante).toBeDefined();
+  await act(async () => pulsante.click());
+}
+
+function richiesteBeneficiario() {
+  return [
+    {
+      idRichiesta: null,
+      codiceRichiesta: 'REQ-ATTESA',
+      stato: 'IN_ATTESA',
+      tipologiaCommissione: 'Ritiro spesa',
+      dataRitiro: '23/05/2027',
+      fasciaOrariaRitiro: '10:00 - 11:00',
+    },
+    {
+      idRichiesta: 22,
+      codiceRichiesta: 'REQ-ACCETTATA',
+      stato: 'ACCETTATA',
+      tipologiaCommissione: 'Ritiro farmaci',
+      nomeNeighbor: 'Luca',
+      cognomeNeighbor: 'Bianchi',
+    },
+    {
+      idRichiesta: 23,
+      codiceRichiesta: 'REQ-COMPLETATA',
+      stato: 'COMPLETATA',
+      dataConsegna: '24/05/2027',
+    },
+    {
+      idRichiesta: 24,
+      codiceRichiesta: 'REQ-ANNULLATA',
+      stato: 'ANNULLATA',
+    },
+  ];
 }
 
 it.each([
@@ -203,4 +270,97 @@ it('mostra in alto l’errore del conteggio Neighbor e lo rimuove dopo 5 secondi
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('consente al beneficiario di consultare richieste, dettagli, chat e storico', async () => {
+  richiestaService.ottieniRichiesteMie.mockResolvedValueOnce(richiesteBeneficiario());
+  await renderDashboard();
+
+  await cliccaPulsante('Le mie richieste');
+  expect(container.querySelector('#titolo-richieste')?.textContent).toBe('Le mie richieste');
+  expect(container.textContent).toContain('In attesa');
+  expect(container.textContent).toContain('Ritiro spesa');
+  expect(container.textContent).toContain('23/05/2027, 10:00 - 11:00');
+  expect(container.textContent).toContain('Neighbor: Luca Bianchi');
+
+  await cliccaPulsante('Vedi dettagli');
+  expect(container.querySelector('#titolo-dettaglio-beneficiario')).not.toBeNull();
+  expect(container.querySelector('[data-testid="riepilogo-richiesta"]')?.textContent)
+    .toBe('Ritiro spesa');
+  expect(container.querySelector('button[aria-label^="Torna all"]')).not.toBeNull();
+  await cliccaPulsante('Indietro');
+
+  expect(container.textContent).toContain('In corso');
+  await cliccaPulsante('Vedi dettagli e Chat');
+  await cliccaPulsante('Apri chat');
+  expect(container.querySelector('[data-testid="chat-richiesta"]')).not.toBeNull();
+  await cliccaPulsante('Aggiorna bozza');
+  await cliccaPulsante('Chiudi chat');
+  await cliccaPulsante('Vedi dettagli e Chat');
+  await cliccaPulsante('Apri chat');
+  expect(container.querySelector('output')?.textContent).toBe('bozza salvata');
+
+  await cliccaPulsante('Chiudi chat');
+  await cliccaPulsante('Torna alla Dashboard');
+  await cliccaPulsante('Storico');
+  expect(container.querySelector('#titolo-richieste')?.textContent).toBe('Storico');
+  expect(container.textContent).toContain('Completata');
+  expect(container.textContent).toContain('24/05/2027');
+  expect(container.textContent).toContain('Annullata');
+  expect(container.textContent).toContain('REQ-ANNULLATA');
+});
+
+it('apre i moduli manuale e vocale e mostra la conferma di creazione', async () => {
+  await renderDashboard();
+  await cliccaPulsante('Chiedi a voce');
+  expect(container.querySelector('[data-testid="nuova-richiesta"]')?.dataset.modalita)
+    .toBe('voce');
+
+  await cliccaPulsante('Annulla modulo');
+  await cliccaPulsante('Nuova richiesta');
+  expect(container.querySelector('[data-testid="nuova-richiesta"]')?.dataset.modalita)
+    .toBe('manuale');
+
+  await cliccaPulsante('Simula creazione');
+  expect(container.querySelector('[role="status"]')?.textContent)
+    .toBe('Richiesta creata con successo.');
+  await cliccaPulsante('Le mie richieste');
+  expect(container.textContent).toContain('REQ-NUOVA');
+});
+
+it('mostra gli stati vuoti delle richieste attive e dello storico', async () => {
+  richiestaService.ottieniRichiesteMie.mockResolvedValueOnce([]);
+  await renderDashboard();
+
+  await cliccaPulsante('Le mie richieste');
+  expect(container.textContent).toContain('Non hai ancora richieste attive.');
+  await cliccaPulsante('Torna alla Dashboard');
+  await cliccaPulsante('Storico');
+  expect(container.textContent).toContain('Non hai richieste nello storico.');
+});
+
+it.each([
+  [Object.assign(new Error('session'), { status: 401 }), 'Sessione non disponibile'],
+  [Object.assign(new Error('forbidden'), { status: 403 }), 'Non sei autorizzato a consultare le richieste.'],
+  [new TypeError('network'), 'Errore di rete durante il caricamento delle richieste.'],
+  [new Error('unexpected'), 'Non è stato possibile caricare le richieste.'],
+])('mostra il feedback corretto se il caricamento delle richieste fallisce', async (errore, messaggio) => {
+  richiestaService.ottieniRichiesteMie.mockRejectedValueOnce(errore);
+  await renderDashboard();
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(messaggio);
+});
+
+it('apre le due sezioni Neighbor e consente di tornare alla dashboard', async () => {
+  await renderDashboard({ identita: { ruolo: 'NEIGHBOR' } });
+
+  await cliccaPulsante('Bacheca Richieste');
+  expect(container.querySelector('[data-testid="bacheca-richieste"]')?.dataset.sezione)
+    .toBe('disponibili');
+  await cliccaPulsante('Torna alla dashboard');
+  await cliccaPulsante('Richieste Attive');
+  expect(container.querySelector('[data-testid="bacheca-richieste"]')?.dataset.sezione)
+    .toBe('assegnate');
+  await cliccaPulsante('Torna alla dashboard');
+  expect(container.querySelector('.neighbor-dashboard-home')).not.toBeNull();
 });

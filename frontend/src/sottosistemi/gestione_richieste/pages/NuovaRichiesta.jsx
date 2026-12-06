@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { creaRichiesta, elaboraRichiestaConIA } from '../services/richiestaService.js';
+import './bacheca-richieste.css';
 
 const TIPOLOGIE = [
   'Ritiro spesa',
@@ -44,15 +45,73 @@ function formatoDataModulo(dataApi) {
   return `${anno}-${mese}-${giorno}`;
 }
 
-function NuovaRichiesta({ onAnnulla, onCreata }) {
+function indirizzoValido(valore) {
+  const testo = String(valore || '').trim();
+  if (!testo || testo.length > 255) {
+    return false;
+  }
+  const parti = testo.split(',');
+  const paroleVia = parti[0].trim().split(/\s+/);
+  const numeroCivico = paroleVia.pop() || '';
+  return parti.length === 2
+    && paroleVia.length > 0
+    && /^\d+[a-zA-Z]?$/.test(numeroCivico)
+    && Boolean(parti[1].trim());
+}
+
+function validaCampiModulo(dati) {
+  const errori = {};
+
+  if (!String(dati.tipologiaCommissione).trim()) {
+    errori.tipologiaCommissione = 'Seleziona la tipologia di commissione.';
+  }
+
+  const descrizione = String(dati.descrizione).trim();
+  if (!descrizione) {
+    errori.descrizione = 'Inserisci la descrizione della richiesta.';
+  } else if (descrizione.length < 10 || descrizione.length > 1025) {
+    errori.descrizione = 'La descrizione deve contenere da 10 a 1025 caratteri.';
+  }
+
+  if (!String(dati.luogoRitiro).trim()) {
+    errori.luogoRitiro = 'Inserisci il luogo di ritiro.';
+  } else if (!indirizzoValido(dati.luogoRitiro)) {
+    errori.luogoRitiro = 'Indirizzo di ritiro non valido: usa il formato "Via/Piazza numero, Città" (es. Via Roma 20, Salerno).';
+  }
+
+  if (!String(dati.luogoConsegna).trim()) {
+    errori.luogoConsegna = 'Inserisci il luogo di consegna.';
+  } else if (!indirizzoValido(dati.luogoConsegna)) {
+    errori.luogoConsegna = 'Indirizzo di consegna non valido: usa il formato "Via/Piazza numero, Città" (es. Via Verdi 15, Salerno).';
+  }
+  if (!String(dati.dataRitiro).trim()) {
+    errori.dataRitiro = 'Seleziona la data di ritiro.';
+  }
+  if (!String(dati.fasciaOrariaRitiro).trim()) {
+    errori.fasciaOrariaRitiro = 'Seleziona la fascia oraria di ritiro.';
+  }
+  if (!String(dati.dataConsegna).trim()) {
+    errori.dataConsegna = 'Seleziona la data di consegna.';
+  } else if (dati.dataRitiro && dati.dataConsegna < dati.dataRitiro) {
+    errori.dataConsegna = 'La data di consegna non può precedere la data di ritiro.';
+  }
+  if (!String(dati.fasciaOrariaConsegna).trim()) {
+    errori.fasciaOrariaConsegna = 'Seleziona la fascia oraria di consegna.';
+  }
+
+  return errori;
+}
+
+function NuovaRichiesta({ onAnnulla, onCreata, modalitaIniziale = 'manuale' }) {
   const [dati, setDati] = useState(VALORI_INIZIALI);
   const [errore, setErrore] = useState('');
+  const [erroriCampi, setErroriCampi] = useState({});
   const [erroreIA, setErroreIA] = useState('');
   const [invioInCorso, setInvioInCorso] = useState(false);
   const [elaborazioneInCorso, setElaborazioneInCorso] = useState(false);
   const [registrazioneInCorso, setRegistrazioneInCorso] = useState(false);
   const [secondiRegistrazione, setSecondiRegistrazione] = useState(0);
-  const [modalita, setModalita] = useState('manuale');
+  const [modalita, setModalita] = useState(modalitaIniziale);
   const [riepilogoIA, setRiepilogoIA] = useState(false);
   const registratoreRef = useRef(null);
   const flussoRef = useRef(null);
@@ -78,6 +137,12 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
   function aggiornaCampo(evento) {
     const { name, value } = evento.target;
     setDati((precedenti) => ({ ...precedenti, [name]: value }));
+    setErroriCampi((precedenti) => {
+      if (!precedenti[name]) return precedenti;
+      const aggiornati = { ...precedenti };
+      delete aggiornati[name];
+      return aggiornati;
+    });
   }
 
   function mostraErroreRegistrazione(messaggio) {
@@ -195,19 +260,27 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
     setRiepilogoIA(false);
     setModalita('manuale');
     setErrore('');
+    setErroriCampi({});
   }
 
   async function gestisciConferma(evento) {
     evento.preventDefault();
     setErrore('');
 
-    const obbligatori = Object.values(dati).every((valore) => String(valore).trim());
-    if (!obbligatori) {
-      setErrore('Compila tutti i campi obbligatori.');
-      return;
-    }
-    if (dati.descrizione.trim().length < 10 || dati.descrizione.trim().length > 1025) {
-      setErrore('La descrizione deve contenere da 10 a 1025 caratteri.');
+    const nuoviErrori = validaCampiModulo(dati);
+    setErroriCampi(nuoviErrori);
+
+    if (Object.keys(nuoviErrori).length > 0) {
+      const campiMancanti = Object.entries(nuoviErrori).some(
+        ([campo]) => !String(dati[campo] || '').trim(),
+      );
+      if (campiMancanti) {
+        setErrore('Compila tutti i campi obbligatori.');
+      } else {
+        setErrore(Object.values(nuoviErrori)[0]);
+      }
+      const primoCampo = Object.keys(nuoviErrori)[0];
+      document.getElementById(primoCampo)?.focus?.();
       return;
     }
 
@@ -223,7 +296,26 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
       if (erroreInvio instanceof TypeError) {
         setErrore('Errore di rete durante l’invio. Controlla la connessione e riprova.');
       } else if (erroreInvio?.status === 400) {
-        setErrore('I dati inseriti non sono validi. Controlla il modulo.');
+        const dettaglio = erroreInvio?.data?.messaggio
+          || erroreInvio?.data?.message
+          || erroreInvio?.message;
+        const testo = String(dettaglio || '').toLowerCase();
+        if (testo.includes('consegna') && testo.includes('luogo')) {
+          setErroriCampi((precedenti) => ({
+            ...precedenti,
+            luogoConsegna: 'Indirizzo di consegna non valido: usa il formato "Via/Piazza numero, Città" (es. Via Verdi 15, Salerno).',
+          }));
+        } else if (testo.includes('ritiro') && testo.includes('luogo')) {
+          setErroriCampi((precedenti) => ({
+            ...precedenti,
+            luogoRitiro: 'Indirizzo di ritiro non valido: usa il formato "Via/Piazza numero, Città" (es. Via Roma 20, Salerno).',
+          }));
+        }
+        setErrore(
+          dettaglio
+            ? `Dati non validi: ${dettaglio}`
+            : 'I dati inseriti non sono validi. Controlla i campi del modulo.',
+        );
       } else if (erroreInvio?.status === 403) {
         setErrore('Non sei autorizzato a creare richieste.');
       } else {
@@ -234,23 +326,71 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
     }
   }
 
+  const secondiRimanenti = Math.max(0, DURATA_MASSIMA_SECONDI - secondiRegistrazione);
+
   return (
-    <section className="pannello-richiesta" aria-labelledby="titolo-nuova-richiesta">
-      <h1 id="titolo-nuova-richiesta">Crea nuova richiesta</h1>
+    <section className="pannello-richiesta bacheca-richieste" aria-labelledby="titolo-nuova-richiesta">
+      <header className="bacheca-intestazione">
+        <div className="bacheca-barra-titolo">
+          {onAnnulla && (
+            <button
+              type="button"
+              className="bacheca-pulsante-indietro"
+              aria-label="Torna alla Dashboard"
+              onClick={onAnnulla}
+              disabled={elaborazioneInCorso || registrazioneInCorso || invioInCorso}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+          )}
+          <h1 id="titolo-nuova-richiesta">
+            {modalita === 'voce' ? 'Richiesta a voce' : 'Nuova Richiesta'}
+          </h1>
+        </div>
+      </header>
       {modalita === 'voce' && (
-        <div className="registrazione-richiesta" aria-labelledby="titolo-registrazione">
-          <h2 id="titolo-registrazione">Inserimento vocale</h2>
-          <p>Descrivi la commissione e i relativi luoghi, date e fasce orarie. La registrazione si interrompe automaticamente dopo 120 secondi.</p>
+        <div className="registrazione-richiesta registrazione-richiesta--mobile" aria-labelledby="titolo-registrazione">
+          <div className="registrazione-testo-intro">
+            <h2 id="titolo-registrazione">Ti ascoltiamo...</h2>
+            <p className="bacheca-sottotitolo">Parla in modo naturale, ad esempio:</p>
+          </div>
+          <blockquote className="registrazione-esempio">
+            “Ho bisogno che qualcuno ritiri la spesa in Via Roma...”
+          </blockquote>
+          <div className={`registrazione-visual${registrazioneInCorso ? ' registrazione-visual--attiva' : ''}`} aria-hidden="true">
+            <div className="registrazione-cerchio-esterno">
+              <div className="registrazione-cerchio-medio">
+                <div className="registrazione-cerchio-microfono">
+                  <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
+                    <path d="M5 11a7 7 0 0 0 14 0" />
+                    <line x1="12" y1="18" x2="12" y2="21" />
+                    <line x1="8" y1="21" x2="16" y2="21" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
           {erroreIA && <p className="messaggio-errore" role="alert">{erroreIA}</p>}
-          {elaborazioneInCorso && <p role="status">Elaborazione della registrazione in corso…</p>}
+          {elaborazioneInCorso && <p className="registrazione-stato" role="status">Elaborazione della registrazione in corso…</p>}
           {registrazioneInCorso && (
-            <p role="status" aria-live="polite">
-              Registrazione in corso: {secondiRegistrazione} di {DURATA_MASSIMA_SECONDI} secondi.
+            <p className="registrazione-timer" role="status" aria-live="polite">
+              Tempo rimanente: {secondiRimanenti} secondi
             </p>
           )}
-          <div className="azioni-richiesta">
+          <div className="bacheca-azioni bacheca-azioni--priorita-positiva">
+            <button className="pulsante-secondario" type="button" onClick={onAnnulla} disabled={elaborazioneInCorso || registrazioneInCorso}>
+              Annulla
+            </button>
             {!registrazioneInCorso && (
-              <button className="pulsante-primario" type="button" onClick={avviaRegistrazione} disabled={elaborazioneInCorso}>
+              <button className="pulsante-primario bacheca-pulsante-con-icona" type="button" onClick={avviaRegistrazione} disabled={elaborazioneInCorso}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0" />
+                  <line x1="12" y1="18" x2="12" y2="21" />
+                </svg>
                 {erroreIA.includes('microfono') ? 'Riprova con il microfono' : 'Avvia registrazione'}
               </button>
             )}
@@ -259,79 +399,216 @@ function NuovaRichiesta({ onAnnulla, onCreata }) {
                 Ferma e continua
               </button>
             )}
-            <button className="pulsante-secondario" type="button" onClick={passaAllaCompilazioneManuale} disabled={elaborazioneInCorso || registrazioneInCorso}>
-              Compila manualmente
-            </button>
-            <button className="pulsante-secondario" type="button" onClick={onAnnulla} disabled={elaborazioneInCorso || registrazioneInCorso}>
-              Annulla
-            </button>
           </div>
+          <button className="pulsante-annulla-testo" type="button" onClick={passaAllaCompilazioneManuale} disabled={elaborazioneInCorso || registrazioneInCorso}>
+            Compila manualmente
+          </button>
         </div>
       )}
       {(modalita === 'manuale' || riepilogoIA) && (
-        <form className="modulo-richiesta" onSubmit={gestisciConferma} noValidate>
-          {riepilogoIA && (
-            <>
-              <h2>Riepilogo della richiesta vocale</h2>
-              <p>Controlla e modifica i campi, quindi conferma per salvare la richiesta.</p>
-              {erroreIA && <p className="messaggio-errore" role="alert">{erroreIA}</p>}
-            </>
+        <form className="modulo-richiesta modulo-richiesta--mobile" onSubmit={gestisciConferma} noValidate>
+          {!riepilogoIA && (
+            <button
+              className="solo-lettori-schermo"
+              type="button"
+              onClick={() => setModalita('voce')}
+            >
+              Inserisci con la voce
+            </button>
           )}
-          <label htmlFor="tipologiaCommissione">Tipologia</label>
-          <select id="tipologiaCommissione" name="tipologiaCommissione" value={dati.tipologiaCommissione} onChange={aggiornaCampo} required>
-            <option value="">Seleziona una tipologia</option>
-            {TIPOLOGIE.map((tipologia) => <option key={tipologia} value={tipologia}>{tipologia}</option>)}
-          </select>
+          {riepilogoIA && (
+            <div className="bacheca-scheda-dettaglio">
+              <h2>Riepilogo della richiesta vocale</h2>
+              <p className="bacheca-sottotitolo">Controlla e modifica i campi, quindi conferma per salvare la richiesta.</p>
+              {erroreIA && <p className="messaggio-errore" role="alert">{erroreIA}</p>}
+            </div>
+          )}
+          <div className="modulo-richiesta-campo">
+            <label htmlFor="tipologiaCommissione">Tipologia commissione *</label>
+            <select
+              id="tipologiaCommissione"
+              name="tipologiaCommissione"
+              value={dati.tipologiaCommissione}
+              onChange={aggiornaCampo}
+              aria-invalid={Boolean(erroriCampi.tipologiaCommissione)}
+              aria-describedby={erroriCampi.tipologiaCommissione ? 'errore-tipologiaCommissione' : undefined}
+              required
+            >
+              <option value="">Seleziona (es. Ritiro spesa)</option>
+              {TIPOLOGIE.map((tipologia) => <option key={tipologia} value={tipologia}>{tipologia}</option>)}
+            </select>
+            {erroriCampi.tipologiaCommissione && (
+              <p className="modulo-richiesta-errore-campo" id="errore-tipologiaCommissione">
+                {erroriCampi.tipologiaCommissione}
+              </p>
+            )}
+          </div>
 
-          <label htmlFor="descrizione">Descrizione</label>
-          <textarea id="descrizione" name="descrizione" value={dati.descrizione} onChange={aggiornaCampo} minLength="10" maxLength="1025" required />
+          <div className="modulo-richiesta-campo">
+            <label htmlFor="descrizione">Descrizione *</label>
+            <textarea
+              id="descrizione"
+              name="descrizione"
+              value={dati.descrizione}
+              onChange={aggiornaCampo}
+              minLength="10"
+              maxLength="1025"
+              placeholder="Scrivi qui i dettagli della richiesta..."
+              aria-invalid={Boolean(erroriCampi.descrizione)}
+              aria-describedby={erroriCampi.descrizione ? 'errore-descrizione' : undefined}
+              required
+            />
+            {erroriCampi.descrizione && (
+              <p className="modulo-richiesta-errore-campo" id="errore-descrizione">
+                {erroriCampi.descrizione}
+              </p>
+            )}
+          </div>
 
-          <label htmlFor="luogoRitiro">Luogo di Ritiro</label>
-          <input id="luogoRitiro" name="luogoRitiro" value={dati.luogoRitiro} onChange={aggiornaCampo} maxLength="255" placeholder="Via Roma 20, Salerno" required />
+          <div className="modulo-richiesta-campo">
+            <label htmlFor="luogoRitiro">Luogo di ritiro *</label>
+            <input
+              id="luogoRitiro"
+              name="luogoRitiro"
+              value={dati.luogoRitiro}
+              onChange={aggiornaCampo}
+              maxLength="255"
+              placeholder="es. Via Bianchi 18, Salerno"
+              aria-invalid={Boolean(erroriCampi.luogoRitiro)}
+              aria-describedby={erroriCampi.luogoRitiro ? 'errore-luogoRitiro' : undefined}
+              required
+            />
+            {erroriCampi.luogoRitiro && (
+              <p className="modulo-richiesta-errore-campo" id="errore-luogoRitiro">
+                {erroriCampi.luogoRitiro}
+              </p>
+            )}
+          </div>
 
-          <label htmlFor="luogoConsegna">Luogo di Consegna</label>
-          <input id="luogoConsegna" name="luogoConsegna" value={dati.luogoConsegna} onChange={aggiornaCampo} maxLength="255" placeholder="Via Verdi 15, Salerno" required />
+          <div className="modulo-richiesta-campo">
+            <label htmlFor="luogoConsegna">Luogo di consegna *</label>
+            <input
+              id="luogoConsegna"
+              name="luogoConsegna"
+              value={dati.luogoConsegna}
+              onChange={aggiornaCampo}
+              maxLength="255"
+              placeholder="es. Via Verdi 15, Salerno"
+              aria-invalid={Boolean(erroriCampi.luogoConsegna)}
+              aria-describedby={erroriCampi.luogoConsegna ? 'errore-luogoConsegna' : undefined}
+              required
+            />
+            {erroriCampi.luogoConsegna && (
+              <p className="modulo-richiesta-errore-campo" id="errore-luogoConsegna">
+                {erroriCampi.luogoConsegna}
+              </p>
+            )}
+          </div>
 
-          <label htmlFor="dataRitiro">Data Ritiro</label>
-          <input id="dataRitiro" name="dataRitiro" value={dati.dataRitiro} onChange={aggiornaCampo} type="date" required />
+          <fieldset className="modulo-richiesta-gruppo">
+            <legend>Data e orario ritiro *</legend>
+            <div className="modulo-richiesta-coppia">
+              <input
+                id="dataRitiro"
+                name="dataRitiro"
+                aria-label="Data Ritiro"
+                value={dati.dataRitiro}
+                onChange={aggiornaCampo}
+                type="date"
+                aria-invalid={Boolean(erroriCampi.dataRitiro)}
+                aria-describedby={erroriCampi.dataRitiro ? 'errore-dataRitiro' : undefined}
+                required
+              />
+              <select
+                id="fasciaOrariaRitiro"
+                name="fasciaOrariaRitiro"
+                aria-label="Fascia oraria ritiro"
+                value={dati.fasciaOrariaRitiro}
+                onChange={aggiornaCampo}
+                aria-invalid={Boolean(erroriCampi.fasciaOrariaRitiro)}
+                aria-describedby={erroriCampi.fasciaOrariaRitiro ? 'errore-fasciaOrariaRitiro' : undefined}
+                required
+              >
+                <option value="">Fascia oraria</option>
+                {FASCE.map((fascia) => <option key={fascia} value={fascia}>{fascia}</option>)}
+              </select>
+            </div>
+            {erroriCampi.dataRitiro && (
+              <p className="modulo-richiesta-errore-campo" id="errore-dataRitiro">
+                {erroriCampi.dataRitiro}
+              </p>
+            )}
+            {erroriCampi.fasciaOrariaRitiro && (
+              <p className="modulo-richiesta-errore-campo" id="errore-fasciaOrariaRitiro">
+                {erroriCampi.fasciaOrariaRitiro}
+              </p>
+            )}
+          </fieldset>
 
-          <label htmlFor="dataConsegna">Data Consegna</label>
-          <input id="dataConsegna" name="dataConsegna" value={dati.dataConsegna} onChange={aggiornaCampo} type="date" required />
-
-          <label htmlFor="fasciaOrariaRitiro">Fascia oraria ritiro</label>
-          <select id="fasciaOrariaRitiro" name="fasciaOrariaRitiro" value={dati.fasciaOrariaRitiro} onChange={aggiornaCampo} required>
-            <option value="">Seleziona una fascia</option>
-            {FASCE.map((fascia) => <option key={fascia} value={fascia}>{fascia}</option>)}
-          </select>
-
-          <label htmlFor="fasciaOrariaConsegna">Fascia oraria consegna</label>
-          <select id="fasciaOrariaConsegna" name="fasciaOrariaConsegna" value={dati.fasciaOrariaConsegna} onChange={aggiornaCampo} required>
-            <option value="">Seleziona una fascia</option>
-            {FASCE.map((fascia) => <option key={fascia} value={fascia}>{fascia}</option>)}
-          </select>
+          <fieldset className="modulo-richiesta-gruppo">
+            <legend>Data e orario consegna *</legend>
+            <div className="modulo-richiesta-coppia">
+              <input
+                id="dataConsegna"
+                name="dataConsegna"
+                aria-label="Data Consegna"
+                value={dati.dataConsegna}
+                onChange={aggiornaCampo}
+                type="date"
+                aria-invalid={Boolean(erroriCampi.dataConsegna)}
+                aria-describedby={erroriCampi.dataConsegna ? 'errore-dataConsegna' : undefined}
+                required
+              />
+              <select
+                id="fasciaOrariaConsegna"
+                name="fasciaOrariaConsegna"
+                aria-label="Fascia oraria consegna"
+                value={dati.fasciaOrariaConsegna}
+                onChange={aggiornaCampo}
+                aria-invalid={Boolean(erroriCampi.fasciaOrariaConsegna)}
+                aria-describedby={erroriCampi.fasciaOrariaConsegna ? 'errore-fasciaOrariaConsegna' : undefined}
+                required
+              >
+                <option value="">Fascia oraria</option>
+                {FASCE.map((fascia) => <option key={fascia} value={fascia}>{fascia}</option>)}
+              </select>
+            </div>
+            {erroriCampi.dataConsegna && (
+              <p className="modulo-richiesta-errore-campo" id="errore-dataConsegna">
+                {erroriCampi.dataConsegna}
+              </p>
+            )}
+            {erroriCampi.fasciaOrariaConsegna && (
+              <p className="modulo-richiesta-errore-campo" id="errore-fasciaOrariaConsegna">
+                {erroriCampi.fasciaOrariaConsegna}
+              </p>
+            )}
+          </fieldset>
 
           {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
-          <div className="azioni-richiesta">
-            {riepilogoIA && (
-              <button className="pulsante-secondario" type="button" onClick={() => {
+          {riepilogoIA && (
+            <button
+              className="pulsante-secondario bacheca-pulsante-pieno"
+              type="button"
+              onClick={() => {
                 setRiepilogoIA(false);
                 setModalita('voce');
                 setDati(VALORI_INIZIALI);
                 setErroreIA('');
-              }} disabled={invioInCorso}>
-                Registra di nuovo
-              </button>
-            )}
-            {modalita === 'manuale' && (
-              <button className="pulsante-secondario" type="button" onClick={() => {
-                setModalita('voce');
-                setErroreIA('');
-              }} disabled={invioInCorso}>
-                Inserisci con la voce
-              </button>
-            )}
+              }}
+              disabled={invioInCorso}
+            >
+              Registra di nuovo
+            </button>
+          )}
+          <div className="bacheca-azioni bacheca-azioni--priorita-positiva">
             <button className="pulsante-secondario" type="button" onClick={onAnnulla} disabled={invioInCorso}>Annulla</button>
-            <button className="pulsante-primario" type="submit" disabled={invioInCorso}>
+            <button className="pulsante-primario bacheca-pulsante-con-icona" type="submit" disabled={invioInCorso}>
+              {!invioInCorso && (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
               {invioInCorso ? 'Invio in corso…' : 'Conferma richiesta'}
             </button>
           </div>
