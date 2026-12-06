@@ -15,15 +15,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.LoginService;
+import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.RegistrazioneService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.ApplicationFacade;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AutenticazioneController {
     private final ApplicationFacade applicationFacade;
+    private final RegistrazioneService registrazioneService;
+    private final LoginService loginService;
 
-    public AutenticazioneController(ApplicationFacade applicationFacade) {
+    public AutenticazioneController(
+        ApplicationFacade applicationFacade,
+        RegistrazioneService registrazioneService,
+        LoginService loginService
+    ) {
         this.applicationFacade = applicationFacade;
+        this.registrazioneService = registrazioneService;
+        this.loginService = loginService;
     }
 
     @PostMapping("/login")
@@ -41,6 +51,22 @@ public class AutenticazioneController {
             request,
             response
         );
+    }
+
+    @PostMapping("/registrazione")
+    public ResponseEntity<IdentitaDTO> registrazione(
+        @RequestBody RegistrazioneBeneficiarioDTO dati,
+        HttpServletRequest request,
+        HttpServletResponse response
+    ) {
+        var beneficiario = registrazioneService.registra(dati);
+        IdentitaDTO identita = loginService.effettuaLogin(
+            beneficiario.getEmail(),
+            dati.password(),
+            request,
+            response
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(identita);
     }
 
     @PostMapping("/logout")

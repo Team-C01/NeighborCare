@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-function LoginPage({ onLogin, onBack, errore }) {
+function LoginPage({ onLogin, onBack, onRegister, errore }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [invioInCorso, setInvioInCorso] = useState(false);
@@ -48,6 +48,9 @@ function LoginPage({ onLogin, onBack, errore }) {
           {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
           <button className="pulsante-primario" type="submit" disabled={invioInCorso}>
             {invioInCorso ? 'Accesso in corso…' : 'Accedi'}
+          </button>
+          <button className="pulsante-secondario" type="button" onClick={onRegister}>
+            Registrati come Beneficiario
           </button>
         </form>
       </section>

@@ -8,10 +8,32 @@ const autenticazione = vi.hoisted(() => ({
   effettuaLogin: vi.fn(),
   effettuaLogout: vi.fn(),
 }));
+const registrazione = vi.hoisted(() => ({
+  cercaComunita: vi.fn(),
+  registraBeneficiario: vi.fn(),
+}));
+const richieste = vi.hoisted(() => ({
+  accettaRichiesta: vi.fn(),
+  creaRichiesta: vi.fn(),
+  elaboraRichiestaConIA: vi.fn(),
+  ottieniDettagliCompleti: vi.fn(),
+  ottieniDettagliParziali: vi.fn(),
+  ottieniRichiesteMie: vi.fn(),
+  ottieniRichiesteAssegnate: vi.fn(),
+  ottieniRichiesteDisponibili: vi.fn(),
+}));
 
 vi.mock(
   '../../src/sottosistemi/gestione_utenti/services/autenticazioneService.js',
   () => autenticazione,
+);
+vi.mock(
+  '../../src/sottosistemi/gestione_utenti/services/registrazioneService.js',
+  () => registrazione,
+);
+vi.mock(
+  '../../src/sottosistemi/gestione_richieste/services/richiestaService.js',
+  () => richieste,
 );
 
 let container;
@@ -68,6 +90,14 @@ async function apriLogin(app) {
   );
 }
 
+async function cliccaAzione(app, nome) {
+  const azione = [...app.querySelectorAll('button, a')].find((elemento) =>
+    nome.test(elemento.textContent.trim()),
+  );
+  expect(azione).toBeDefined();
+  await clicca(azione);
+}
+
 async function inviaLogin(app, email, password) {
   inserisciValore(app.querySelector('input[type="email"]'), email);
   inserisciValore(app.querySelector('input[type="password"]'), password);
@@ -76,6 +106,37 @@ async function inviaLogin(app, email, password) {
     app.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
+  });
+}
+
+async function compilaRegistrazione(app, email = 'nuova@example.test') {
+  await act(async () => {
+    for (const [nome, valore] of Object.entries({
+      nome: 'Ada',
+      cognome: 'Rossi',
+      dataNascita: '1990-01-01',
+      indirizzo: 'Via Roma 1, Salerno',
+      email,
+      password: 'Sicura-2026!',
+    })) {
+      inserisciValore(app.querySelector(`[name="${nome}"]`), valore);
+    }
+    inserisciValore(app.querySelector('#ricerca-comunita'), 'Salerno');
+  });
+  await act(async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+  });
+  const comunita = app.querySelector('#risultati-comunita button');
+  expect(comunita).not.toBeNull();
+  await clicca(comunita);
+}
+
+async function inviaRegistrazione(app) {
+  await act(async () => {
+    app.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
   });
 }
 
@@ -96,6 +157,20 @@ beforeEach(() => {
   autenticazione.ottieniIdentitaCorrente.mockRejectedValue(
     Object.assign(new Error('Sessione non autenticata'), { status: 401 }),
   );
+  registrazione.cercaComunita.mockResolvedValue([
+    {
+      idComunita: 1,
+      nome: 'Comunità sintetica',
+      nomeCoordinatore: 'Ada',
+      cognomeCoordinatore: 'Rossi',
+    },
+  ]);
+  registrazione.registraBeneficiario.mockResolvedValue(
+    creaIdentita('BENEFICIARIO'),
+  );
+  richieste.ottieniRichiesteMie.mockResolvedValue([]);
+  richieste.ottieniRichiesteAssegnate.mockResolvedValue([]);
+  richieste.ottieniRichiesteDisponibili.mockResolvedValue([]);
 });
 
 it.each(ruoli)(
@@ -194,6 +269,7 @@ it.each([
     Object.assign(new Error('Accesso negato'), { status: 403 }),
   ],
   ['errore di rete', new TypeError('Connessione non disponibile')],
+  ['errore generico', new Error('Errore sintetico')],
 ])('mostra un feedback per un %s durante il login', async (_caso, errore) => {
   autenticazione.effettuaLogin.mockRejectedValue(errore);
 
@@ -221,4 +297,124 @@ it('mostra un feedback accessibile se il logout non riesce', async () => {
   );
 
   expect(app.querySelector('[role="alert"]')?.textContent.trim()).not.toBe('');
+});
+
+it.each([
+  ['errore di rete', new TypeError('Connessione non disponibile')],
+  ['errore generico', new Error('Errore sintetico')],
+])(
+  'mantiene l’accesso anonimo per %s durante il recupero identità',
+  async (_caso, errore) => {
+    autenticazione.ottieniIdentitaCorrente.mockRejectedValue(errore);
+
+    const app = await renderApp();
+
+    expect(app.querySelector('nav')).toBeNull();
+  },
+);
+
+it('ignora la risposta del recupero identità dopo lo smontaggio', async () => {
+  let completaRecupero;
+  autenticazione.ottieniIdentitaCorrente.mockImplementation(
+    () => new Promise((resolve) => { completaRecupero = resolve; }),
+  );
+
+  const app = await renderApp();
+  await act(async () => root.unmount());
+  root = undefined;
+  await act(async () => completaRecupero(creaIdentita('BENEFICIARIO')));
+
+  expect(app.querySelector('nav')).toBeNull();
+});
+
+it('cancella il messaggio di errore del login quando si correggono le credenziali', async () => {
+  const identita = creaIdentita('BENEFICIARIO');
+  autenticazione.effettuaLogin
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Credenziali errate'), { status: 401 }),
+    )
+    .mockResolvedValueOnce(identita);
+
+  const app = await renderApp();
+  await apriLogin(app);
+  await inviaLogin(app, 'utente@example.test', 'password errata');
+  expect(app.querySelector('[role="alert"]')?.textContent).toBe(
+    'Email o password non validi.',
+  );
+
+  await inviaLogin(app, 'corretta@example.test', 'password corretta');
+
+  expect(autenticazione.effettuaLogin).toHaveBeenNthCalledWith(2, {
+    email: 'corretta@example.test',
+    password: 'password corretta',
+  });
+  expect(
+    app.querySelector('nav[aria-label="Navigazione Beneficiario"]'),
+  ).not.toBeNull();
+  expect(app.querySelector('#contenuto-principale')).not.toBeNull();
+  expect(
+    [...app.querySelectorAll('[role="alert"]')].some(
+      (messaggio) =>
+        messaggio.textContent.includes('Email o password non validi.'),
+    ),
+  ).toBe(false);
+});
+
+it('completa la registrazione, aggiorna l’identità e chiude la schermata', async () => {
+  autenticazione.ottieniIdentitaCorrente.mockRejectedValue(
+    Object.assign(new Error('Sessione non autenticata'), { status: 401 }),
+  );
+
+  const app = await renderApp();
+  await apriLogin(app);
+  await cliccaAzione(app, /registr|account/i);
+  await compilaRegistrazione(app);
+  await inviaRegistrazione(app);
+
+  expect(registrazione.registraBeneficiario).toHaveBeenCalledWith(
+    expect.objectContaining({
+      nome: 'Ada',
+      cognome: 'Rossi',
+      email: 'nuova@example.test',
+      idComunita: 1,
+    }),
+  );
+  expect(
+    app.querySelector('nav[aria-label="Navigazione Beneficiario"]'),
+  ).not.toBeNull();
+  expect(app.querySelector('form')).toBeNull();
+});
+
+it.each([
+  ['email duplicata', Object.assign(new Error('Duplicata'), { status: 409 })],
+  ['dati non validi', Object.assign(new Error('Non valido'), { status: 400 })],
+  ['errore di rete', new TypeError('Connessione non disponibile')],
+  ['errore generico', new Error('Errore sintetico')],
+])(
+  'mostra un errore accessibile per %s durante la registrazione',
+  async (_caso, errore) => {
+    registrazione.registraBeneficiario.mockRejectedValue(errore);
+    autenticazione.ottieniIdentitaCorrente.mockRejectedValue(
+      Object.assign(new Error('Sessione non autenticata'), { status: 401 }),
+    );
+
+    const app = await renderApp();
+    await apriLogin(app);
+    await cliccaAzione(app, /registr|account/i);
+    await compilaRegistrazione(app);
+    await inviaRegistrazione(app);
+
+    expect(app.querySelector('[role="alert"]')?.textContent.trim()).not.toBe('');
+    expect(app.querySelector('nav')).toBeNull();
+  },
+);
+
+it('torna al login chiudendo la schermata di registrazione', async () => {
+  const app = await renderApp();
+  await apriLogin(app);
+  await cliccaAzione(app, /registr|account/i);
+  await cliccaAzione(app, /accedi|login|indietro/i);
+
+  expect(app.querySelector('label[for="email"]')?.textContent).toBe('Email');
+  expect(app.querySelector('label[for="password"]')?.textContent).toBe('Password');
 });
