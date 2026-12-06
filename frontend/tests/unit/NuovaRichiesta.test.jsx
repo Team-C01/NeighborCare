@@ -237,16 +237,18 @@ it('TC_B_02.1 blocca la conferma con campi obbligatori mancanti', async () => {
 });
 
 it.each([
-  ['Via Roma, Salerno'],
-  ['20, Salerno'],
-])('rifiuta un indirizzo di ritiro non valido: %s', async (indirizzo) => {
+  ['luogoRitiro', 'Via Roma, Salerno', 'Indirizzo di ritiro non valido'],
+  ['luogoRitiro', '20, Salerno', 'Indirizzo di ritiro non valido'],
+  ['luogoRitiro', `Via ${'R'.repeat(260)} 20, Salerno`, 'Indirizzo di ritiro non valido'],
+  ['luogoConsegna', 'Via Verdi, Salerno', 'Indirizzo di consegna non valido'],
+])('rifiuta un indirizzo non valido: %s %s', async (campo, indirizzo, messaggio) => {
   await renderForm();
   await compilaModulo();
-  await act(async () => cambiaValore('luogoRitiro', indirizzo));
+  await act(async () => cambiaValore(campo, indirizzo));
   await inviaModulo();
 
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-    'Indirizzo di ritiro non valido',
+    messaggio,
   );
   expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
 });
@@ -261,6 +263,63 @@ it('accetta un civico con suffisso alfabetico', async () => {
 
   expect(richiestaApi.creaRichiesta).toHaveBeenCalledOnce();
   expect(onCreata).toHaveBeenCalledOnce();
+});
+
+it('rifiuta una data di consegna precedente alla data di ritiro', async () => {
+  await renderForm();
+  await compilaModulo();
+  await act(async () => cambiaValore('dataConsegna', '2099-05-22'));
+  await inviaModulo();
+
+  expect(container.querySelector('#errore-dataConsegna')?.textContent).toContain(
+    'La data di consegna non può precedere la data di ritiro.',
+  );
+  expect(richiestaApi.creaRichiesta).not.toHaveBeenCalled();
+});
+
+it('rimuove l’errore del campo dopo la correzione del valore', async () => {
+  await renderForm();
+  await compilaModulo();
+  await act(async () => cambiaValore('descrizione', 'Spesa'));
+  await inviaModulo();
+  expect(container.querySelector('#errore-descrizione')).not.toBeNull();
+
+  await act(async () => cambiaValore('descrizione', 'Ritiro di una spesa già preparata'));
+
+  expect(container.querySelector('#errore-descrizione')).toBeNull();
+  expect(container.querySelector('[name="descrizione"]').getAttribute('aria-invalid'))
+    .toBe('false');
+});
+
+it.each([
+  [
+    { status: 400, data: { messaggio: 'Luogo di consegna non valido' } },
+    'luogoConsegna',
+    'Dati non validi: Luogo di consegna non valido',
+  ],
+  [
+    { status: 400, data: { message: 'Luogo di ritiro non valido' } },
+    'luogoRitiro',
+    'Dati non validi: Luogo di ritiro non valido',
+  ],
+  [
+    { status: 400 },
+    null,
+    'I dati inseriti non sono validi. Controlla i campi del modulo.',
+  ],
+])('mostra il feedback corretto per una richiesta non valida', async (errore, campo, messaggio) => {
+  richiestaApi.creaRichiesta.mockRejectedValueOnce(errore);
+  await renderForm();
+  await compilaModulo();
+  await inviaModulo();
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(messaggio);
+  if (campo) {
+    expect(container.querySelector(`#errore-${campo}`)).not.toBeNull();
+  } else {
+    expect(container.querySelector('#errore-luogoConsegna')).toBeNull();
+    expect(container.querySelector('#errore-luogoRitiro')).toBeNull();
+  }
 });
 
 it('TC_B_02.15 mostra nella dashboard la conferma accessibile restituita dal servizio', async () => {
