@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -32,13 +33,18 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -73,6 +79,9 @@ class AutenticazioneIntegrationTest {
 
     @Autowired
     private AutorizzazioneService autorizzazioneService;
+
+    @MockitoSpyBean
+    private PasswordEncoder passwordEncoderBean;
 
     @Value("${local.server.port}")
     private int port;
@@ -209,6 +218,58 @@ class AutenticazioneIntegrationTest {
     }
 
     @Test
+    @DisplayName("La registrazione applica età minima, comunità selezionata e codice completo")
+    void registrazioneRispettaEtaComunitaECodiceBeneficiario() throws Exception {
+        String emailMaggiorenne = "registration-age-valid-" + suffisso + "@example.test";
+        String emailMinorenne = "registration-age-invalid-" + suffisso + "@example.test";
+        String csrf = tokenCsrf();
+
+        try {
+            HttpResponse<String> maggiorenne = inviaRegistrazione(
+                    csrf,
+                    "dataNascita",
+                    LocalDate.now().minusYears(18).toString(),
+                    emailMaggiorenne
+            );
+            assertTrue(maggiorenne.statusCode() >= 200 && maggiorenne.statusCode() < 300);
+            assertEquals(1, conteggioBeneficiariConEmail(emailMaggiorenne));
+
+            Integer idUtente = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                    "SELECT id_utente FROM utente_registrato WHERE email = ?",
+                    Integer.class,
+                    emailMaggiorenne
+            ));
+            String codiceBeneficiario = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                    "SELECT codice_beneficiario FROM beneficiario WHERE id_utente = ?",
+                    String.class,
+                    idUtente
+            ));
+            Integer idComunita = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                    "SELECT id_comunita FROM beneficiario WHERE id_utente = ?",
+                    Integer.class,
+                    idUtente
+            ));
+            assertTrue(codiceBeneficiario.contains(idUtente.toString()));
+            assertEquals(idComunitaPrincipale, idComunita);
+
+            HttpResponse<String> minorenne = inviaRegistrazione(
+                    csrf,
+                    "dataNascita",
+                    LocalDate.now().minusYears(18).plusDays(1).toString(),
+                    emailMinorenne
+            );
+            assertTrue(minorenne.statusCode() >= 400 && minorenne.statusCode() < 500);
+            assertEquals(0, conteggioBeneficiariConEmail(emailMinorenne));
+        } finally {
+            jdbcTemplate.update(
+                    "DELETE FROM utente_registrato WHERE email IN (?, ?)",
+                    emailMaggiorenne,
+                    emailMinorenne
+            );
+        }
+    }
+
+    @Test
     @DisplayName("Issue #112: la registrazione rispetta i limiti inclusivi dei campi")
     void registrazioneBeneficiarioRispettaLimitiMinimiEMassimi()
             throws Exception {
@@ -225,7 +286,9 @@ class AutenticazioneIntegrationTest {
                 {"email", "a@b.c1"},
                 {"email", "a".repeat(64) + "@" + "b".repeat(30) + ".test"},
                 {"password", "Aa1!xxxx"},
-                {"password", "Aa1!".repeat(25)}
+                {"password", "Aa1!".repeat(15)},
+                {"password", "Aa1! \"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"},
+                {"password", "Aa1! con spazio"}
         };
         String[][] casiNonValidi = {
                 {"nome", "A"},
@@ -238,7 +301,10 @@ class AutenticazioneIntegrationTest {
                 {"email", "a@b.c"},
                 {"email", "a".repeat(64) + "@" + "b".repeat(31) + ".test"},
                 {"password", "Aa1!xxx"},
-                {"password", "Aa1!".repeat(25) + "x"}
+                {"password", "Aa1!".repeat(15) + "x"},
+                {"password", "Aa1!".repeat(18)},
+                {"password", "Aa1!".repeat(25)},
+                {"password", "Aa1!abcé"}
         };
         java.util.List<String> emailDaEliminare = new java.util.ArrayList<>();
 
@@ -261,6 +327,15 @@ class AutenticazioneIntegrationTest {
                 );
                 assertEquals(1, conteggioUtentiConEmail(email));
                 assertEquals(1, conteggioBeneficiariConEmail(email));
+                if (caso[0].equals("password")) {
+                    String hash = Objects.requireNonNull(jdbcTemplate.queryForObject(
+                            "SELECT password_hash FROM utente_registrato WHERE email = ?",
+                            String.class,
+                            email
+                    ));
+                    assertTrue(hash.startsWith("$2"));
+                    assertTrue(passwordEncoder.matches(caso[1], hash));
+                }
                 indice++;
             }
 
@@ -291,6 +366,22 @@ class AutenticazioneIntegrationTest {
                 );
             }
         }
+    }
+
+    @Test
+    @DisplayName("Password oltre 60 caratteri rifiutata prima dell'hashing")
+    void passwordOltreLimiteRifiutataPrimaDiRaggiungereBCrypt() throws Exception {
+        String password = "Aa1!".repeat(15) + "x";
+        String email = "registration-too-long-password-" + suffisso + "@example.test";
+        clearInvocations(passwordEncoderBean);
+
+        HttpResponse<String> response = inviaRegistrazione(
+                tokenCsrf(), "password", password, email
+        );
+
+        assertTrue(response.statusCode() >= 400 && response.statusCode() < 500);
+        assertEquals(0, conteggioUtentiConEmail(email));
+        verify(passwordEncoderBean, never()).encode(password);
     }
 
     @AfterEach
@@ -430,6 +521,25 @@ class AutenticazioneIntegrationTest {
         HttpResponse<String> plainPasswordFallback =
                 login(emailBeneficiario, PASSWORD, csrf);
         assertEquals(401, plainPasswordFallback.statusCode());
+    }
+
+    @Test
+    @DisplayName("Il login mantiene compatibilità con password preesistenti oltre 60 caratteri")
+    void loginAccettaPasswordPreesistenteOltreIlNuovoLimiteDiRegistrazione() throws Exception {
+        String passwordPreesistente = "password-sintetica-preesistente-oltre-sessanta-caratteri-123456";
+        assertTrue(passwordPreesistente.length() > 60);
+        assertTrue(passwordPreesistente.length() <= 72);
+        jdbcTemplate.update(
+                "UPDATE utente_registrato SET password_hash = ? WHERE email = ?",
+                passwordEncoder.encode(passwordPreesistente),
+                emailBeneficiario
+        );
+
+        HttpResponse<String> response = login(
+                emailBeneficiario, passwordPreesistente, tokenCsrf()
+        );
+
+        assertEquals(200, response.statusCode());
     }
 
     @Test

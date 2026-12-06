@@ -29,6 +29,8 @@ const datiValidi = {
   password: 'Sicura-2026!',
 };
 
+const passwordConCaratteriSpeciali = "Aa1! \"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+
 const emailLunghezzaMassima =
   `${'a'.repeat(64)}@${'b'.repeat(30)}.test`;
 
@@ -43,7 +45,9 @@ const valoriAiLimiti = [
   ['email minimo', 'email', 'a@b.c1'],
   ['email massimo', 'email', emailLunghezzaMassima],
   ['password minimo', 'password', 'Aa1!xxxx'],
-  ['password massimo', 'password', 'Aa1!'.repeat(25)],
+  ['password massimo', 'password', 'Aa1!'.repeat(15)],
+  ['password con caratteri speciali ammessi', 'password', passwordConCaratteriSpeciali],
+  ['password con spazio ammesso', 'password', 'Aa1! con spazio'],
 ];
 
 const valoriFuoriLimite = [
@@ -60,7 +64,8 @@ const valoriFuoriLimite = [
     `${'a'.repeat(64)}@${'b'.repeat(31)}.test`,
   ],
   ['password sotto il minimo', 'password', 'Aa1!xxx'],
-  ['password sopra il massimo', 'password', 'Aa1!'.repeat(25) + 'x'],
+  ['password di 61 caratteri', 'password', 'Aa1!'.repeat(15) + 'x'],
+  ['password di 100 caratteri', 'password', 'Aa1!'.repeat(25)],
 ];
 
 function impostaValore(elemento, valore) {
@@ -102,8 +107,9 @@ async function selezionaComunita() {
   const ricerca = container.querySelector('#ricerca-comunita');
   await act(async () => {
     impostaValore(ricerca, 'Comunità');
-    await Promise.resolve();
-    await Promise.resolve();
+  });
+  await act(async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
   });
 
   const opzione = container.querySelector('#risultati-comunita button');
@@ -182,7 +188,7 @@ it.each([
   ['cognome', 'Rossi!'],
   ['indirizzo', 'Via Roma 12 @ Salerno'],
   ['email', 'non-è-una-email'],
-  ['password', 'Aa1! pass'],
+  ['password', 'Aa1!abcé'],
   ['dataNascita', '1899-12-31'],
   ['dataNascita', '2010-01-01'],
 ])('mostra l’errore del campo %s e non inoltra il modulo per input non valido', async (nomeCampo, valore) => {
@@ -215,6 +221,23 @@ it.each(valoriFuoriLimite)(
     expect(onRegistrazione).not.toHaveBeenCalled();
   },
 );
+
+it('mostra il limite aggiornato per una password di 61 caratteri', async () => {
+  await renderPagina();
+  await compilaDati({
+    ...datiValidi,
+    password: 'Aa1!'.repeat(15) + 'x',
+  });
+  await selezionaComunita();
+  await inviaModulo();
+
+  const campo = container.querySelector('[name="password"]');
+  const idErrore = campo.getAttribute('aria-describedby');
+  expect(container.querySelector(`#${idErrore}`)?.textContent.trim()).toBe(
+    'La password deve contenere da 8 a 60 caratteri.',
+  );
+  expect(onRegistrazione).not.toHaveBeenCalled();
+});
 
 it('blocca l’invio quando mancano campi obbligatori e mostra feedback associato', async () => {
   await renderPagina();
