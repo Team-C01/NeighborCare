@@ -353,6 +353,9 @@ class AutenticazioneIntegrationTest {
                 {"indirizzo", "Via Roma 26, Salerno"},
                 {"indirizzo", "Zona San Carlo 41/B, Frosinone"},
                 {"email", "a@b.co"},
+                {"email", "nome.cognome+tag@dominio.it"},
+                {"email", "mario_rossi@sub-dominio.it"},
+                {"email", "mario-rossi@dominio.it"},
                 {"email", "a".repeat(64) + "@" + "b".repeat(30) + ".test"},
                 {"password", "Aa1!xxxx"},
                 {"password", "Aa1!".repeat(15)},
@@ -360,15 +363,34 @@ class AutenticazioneIntegrationTest {
                 {"password", "Aa1! con spazio"}
         };
         String[][] casiNonValidi = {
+                {"nome", ""},
                 {"nome", "A"},
                 {"nome", "A".repeat(51)},
+                {"cognome", ""},
                 {"cognome", "L"},
                 {"cognome", "L".repeat(51)},
+                {"dataNascita", ""},
+                {"indirizzo", ""},
                 {"indirizzo", "Via"},
                 {"indirizzo", "V".repeat(101)},
                 {"indirizzo", "Via Roma 26 @ Salerno"},
+                {"email", ""},
                 {"email", "a@b.c"},
+                {"email", "a@b.c1"},
+                {"email", "a..b@dominio.it"},
+                {"email", "a@-dominio.it"},
+                {"email", "a@dominio-.it"},
+                {"email", "a@dominio"},
+                {"email", "a@dominio.c"},
+                {"email", "@dominio.it"},
+                {"email", "a@.it"},
+                {"email", "a@dominio..it"},
+                {"email", ".a@dominio.it"},
+                {"email", "a.@dominio.it"},
+                {"email", "a@dominio!.it"},
+                {"email", "a@dominioé.it"},
                 {"email", "a".repeat(64) + "@" + "b".repeat(31) + ".test"},
+                {"password", ""},
                 {"password", "Aa1!xxx"},
                 {"password", "Aa1!".repeat(15) + "x"},
                 {"password", "Aa1!".repeat(18)},
@@ -391,7 +413,7 @@ class AutenticazioneIntegrationTest {
 
                 assertTrue(
                         response.statusCode() >= 200 && response.statusCode() < 300,
-                        "Il valore al limite incluso del campo " + caso[0]
+                        "Il valore valido del campo " + caso[0]
                                 + " deve essere accettato: " + response.body()
                 );
                 assertEquals(1, conteggioUtentiConEmail(email));
@@ -420,7 +442,7 @@ class AutenticazioneIntegrationTest {
 
                 assertTrue(
                         response.statusCode() >= 400 && response.statusCode() < 500,
-                        "Il valore fuori limite del campo " + caso[0]
+                        "Il valore non valido del campo " + caso[0]
                                 + " deve essere rifiutato, status: " + response.statusCode()
                 );
                 assertEquals(0, conteggioUtentiConEmail(email));
