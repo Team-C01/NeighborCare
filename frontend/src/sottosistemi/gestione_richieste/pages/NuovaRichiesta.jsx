@@ -272,7 +272,7 @@ function NuovaRichiesta({ onAnnulla, onCreata, modalitaIniziale = 'manuale' }) {
         ([campo]) => !String(dati[campo] || '').trim(),
       );
       if (campiMancanti) {
-        setErrore('Compila tutti i campi obbligatori evidenziati.');
+        setErrore('Compila tutti i campi obbligatori.');
       } else {
         setErrore(Object.values(nuoviErrori)[0]);
       }
@@ -404,6 +404,15 @@ function NuovaRichiesta({ onAnnulla, onCreata, modalitaIniziale = 'manuale' }) {
       )}
       {(modalita === 'manuale' || riepilogoIA) && (
         <form className="modulo-richiesta modulo-richiesta--mobile" onSubmit={gestisciConferma} noValidate>
+          {!riepilogoIA && (
+            <button
+              className="solo-lettori-schermo"
+              type="button"
+              onClick={() => setModalita('voce')}
+            >
+              Inserisci con la voce
+            </button>
+          )}
           {riepilogoIA && (
             <div className="bacheca-scheda-dettaglio">
               <h2>Riepilogo della richiesta vocale</h2>

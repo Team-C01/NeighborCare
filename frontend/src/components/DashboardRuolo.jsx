@@ -393,6 +393,13 @@ function DashboardRuolo({ identita, onLogout, logoutInCorso, errore }) {
               {(errore || erroreRichieste) && (
                 <p className="messaggio-errore" role="alert">{errore || erroreRichieste}</p>
               )}
+              <button
+                type="button"
+                className="solo-lettori-schermo"
+                onClick={() => apriNuovaRichiesta('manuale')}
+              >
+                Crea nuova Richiesta
+              </button>
               <div className="neighbor-azioni-home">
                 <button
                   type="button"
