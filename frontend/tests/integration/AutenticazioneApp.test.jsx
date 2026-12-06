@@ -311,22 +311,30 @@ it('ignora la risposta del recupero identità dopo lo smontaggio', async () => {
 });
 
 it('cancella il messaggio di errore del login quando si correggono le credenziali', async () => {
-  autenticazione.effettuaLogin.mockRejectedValue(
-    Object.assign(new Error('Credenziali errate'), { status: 401 }),
-  );
+  const identita = creaIdentita('BENEFICIARIO');
+  autenticazione.effettuaLogin
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Credenziali errate'), { status: 401 }),
+    )
+    .mockResolvedValueOnce(identita);
 
   const app = await renderApp();
   await apriLogin(app);
   await inviaLogin(app, 'utente@example.test', 'password errata');
-  expect(app.querySelector('[role="alert"]')).not.toBeNull();
+  expect(app.querySelector('[role="alert"]')?.textContent).toBe(
+    'Email o password non validi.',
+  );
 
-  await act(async () => {
-    inserisciValore(
-      app.querySelector('input[type="email"]'),
-      'corretta@example.test',
-    );
+  await inviaLogin(app, 'corretta@example.test', 'password corretta');
+
+  expect(autenticazione.effettuaLogin).toHaveBeenNthCalledWith(2, {
+    email: 'corretta@example.test',
+    password: 'password corretta',
   });
-
+  expect(
+    app.querySelector('nav[aria-label="Navigazione Beneficiario"]'),
+  ).not.toBeNull();
+  expect(app.querySelector('#contenuto-principale')).not.toBeNull();
   expect(app.querySelector('[role="alert"]')).toBeNull();
 });
 

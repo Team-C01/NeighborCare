@@ -285,10 +285,10 @@ it('non invia il modulo valido finché non viene selezionata una comunità', asy
   await inviaModulo();
 
   expect(onRegistrazione).not.toHaveBeenCalled();
-  expect(
-    container.querySelector('#ricerca-comunita').getAttribute('aria-invalid'),
-  ).toBe('true');
-  expect(container.textContent.toLocaleLowerCase()).toContain('comunit');
+  const messaggioErrore = container.querySelector('[role="alert"]');
+  expect(messaggioErrore?.textContent).toContain(
+    'Seleziona una comunità dai risultati della ricerca.',
+  );
 });
 
 it('gestisce il fallimento della ricerca delle comunità senza mostrare risultati', async () => {
