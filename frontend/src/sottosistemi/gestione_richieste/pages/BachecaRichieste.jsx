@@ -346,7 +346,7 @@ function BachecaRichieste({ identita, sezione = 'tutte', onTornaDashboard }) {
               const completi = await ottieniDettagliCompleti(item.idRichiesta);
               return { ...item, ...completi };
             } catch {
-              return item;
+              return { ...item, erroreDettagliCompleti: true };
             }
           }),
         );
@@ -570,6 +570,12 @@ function BachecaRichieste({ identita, sezione = 'tutte', onTornaDashboard }) {
                     mostraBeneficiario
                     compatto
                   />
+                  {richiesta.erroreDettagliCompleti && (
+                    <p className="messaggio-errore" role="alert">
+                      Non è stato possibile caricare i dettagli completi; le informazioni di ritiro potrebbero non essere disponibili.
+                      Riprova con «Apri dettagli completi».
+                    </p>
+                  )}
                   <div className="bacheca-card-disponibile-piede">
                     <button
                       className="bacheca-pulsante-dettagli bacheca-pulsante-dettagli--verde"
@@ -585,11 +591,19 @@ function BachecaRichieste({ identita, sezione = 'tutte', onTornaDashboard }) {
                         }
                         try {
                           const completi = await ottieniDettagliCompleti(richiesta.idRichiesta);
+                          setRichiesteAssegnate((precedenti) => precedenti.map((elemento) => (
+                            elemento.idRichiesta === richiesta.idRichiesta
+                              ? { ...elemento, ...completi, erroreDettagliCompleti: false }
+                              : elemento
+                          )));
                           setDettagliCompleti(completi);
                           setSchermata('completi');
                         } catch {
-                          setRichiestaChat(richiesta);
-                          setSchermata('chat');
+                          setRichiesteAssegnate((precedenti) => precedenti.map((elemento) => (
+                            elemento.idRichiesta === richiesta.idRichiesta
+                              ? { ...elemento, erroreDettagliCompleti: true }
+                              : elemento
+                          )));
                         }
                       }}
                     >
