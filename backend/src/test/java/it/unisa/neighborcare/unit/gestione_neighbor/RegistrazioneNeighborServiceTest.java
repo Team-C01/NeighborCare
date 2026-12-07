@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -63,6 +62,14 @@ class RegistrazioneNeighborServiceTest {
         List<String> codici = List.of("AB12345CD", "AB1234567", "AB1234567C");
         List<Integer> idUtenti = List.of(4, 10000, 12);
         byte[] pdf = pdfDiDimensione(DIMENSIONE_MASSIMA_DOCUMENTO);
+        assertEquals(DIMENSIONE_MASSIMA_DOCUMENTO, pdf.length);
+        String pdfTestuale = new String(pdf, StandardCharsets.US_ASCII);
+        assertEquals("%%EOF\n", pdfTestuale.substring(pdfTestuale.length() - 6));
+        int offsetDichiarato = Integer.parseInt(
+            pdfTestuale.substring(pdfTestuale.lastIndexOf("startxref\n") + 10)
+                .split("\n", 2)[0]
+        );
+        assertEquals(offsetDichiarato, pdfTestuale.indexOf("xref\n"));
 
         for (int indice = 0; indice < tipi.size(); indice++) {
             neighborService.registra(
@@ -238,20 +245,30 @@ class RegistrazioneNeighborServiceTest {
         int offsetPagine = offsetCatalogo
             + objectCatalogo.getBytes(StandardCharsets.US_ASCII).length;
         String oggetti = header + objectCatalogo + objectPagine;
-        int offsetXref = oggetti.getBytes(StandardCharsets.US_ASCII).length;
-        String xref = "xref\n0 3\n"
-            + "0000000000 65535 f \n"
-            + String.format(Locale.ROOT, "%010d 00000 n \n", offsetCatalogo)
-            + String.format(Locale.ROOT, "%010d 00000 n \n", offsetPagine);
-        String trailer = "trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n"
-            + offsetXref
-            + "\n%%EOF\n";
-        byte[] contenuto = (oggetti + xref + trailer).getBytes(StandardCharsets.US_ASCII);
-        if (dimensione < contenuto.length) {
-            return Arrays.copyOf(contenuto, dimensione);
+        int dimensioneOggetti = oggetti.getBytes(StandardCharsets.US_ASCII).length;
+        int padding = 0;
+        for (int tentativo = 0; tentativo < 5; tentativo++) {
+            int offsetXref = dimensioneOggetti + padding;
+            String xref = "xref\n0 3\n"
+                + "0000000000 65535 f \n"
+                + String.format(Locale.ROOT, "%010d 00000 n \n", offsetCatalogo)
+                + String.format(Locale.ROOT, "%010d 00000 n \n", offsetPagine);
+            String trailer = "trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n"
+                + offsetXref
+                + "\n%%EOF\n";
+            String coda = xref + trailer;
+            int nuovaDimensionePadding = dimensione
+                - dimensioneOggetti
+                - coda.getBytes(StandardCharsets.US_ASCII).length;
+            if (nuovaDimensionePadding == padding) {
+                if (padding < 0) {
+                    throw new IllegalArgumentException("La dimensione richiesta è troppo piccola");
+                }
+                return (oggetti + " ".repeat(padding) + coda)
+                    .getBytes(StandardCharsets.US_ASCII);
+            }
+            padding = nuovaDimensionePadding;
         }
-        byte[] pdf = Arrays.copyOf(contenuto, dimensione);
-        Arrays.fill(pdf, contenuto.length, dimensione, (byte) ' ');
-        return pdf;
+        throw new IllegalStateException("Impossibile calcolare il padding del PDF");
     }
 }

@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import '../utilities/blobText.js';
 import App from '../../src/App.jsx';
 
 const autenticazione = vi.hoisted(() => ({
@@ -193,7 +194,20 @@ async function inviaRegistrazione(app) {
     app.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
-    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    await vi.waitFor(() => {
+      const servizioChiamato = registrazione.registraBeneficiario.mock.calls.length > 0
+        || neighborService.registraNeighbor.mock.calls.length > 0;
+      const modulo = app.querySelector('form');
+      const erroreAccessibile = app.querySelector('[role="alert"]');
+      const campoInvalido = app.querySelector('[aria-invalid="true"]');
+      if (
+        (servizioChiamato && (!modulo || erroreAccessibile))
+        || (!servizioChiamato && campoInvalido)
+      ) {
+        return;
+      }
+      throw new Error('La registrazione non ha ancora prodotto un esito osservabile');
+    });
   });
 }
 

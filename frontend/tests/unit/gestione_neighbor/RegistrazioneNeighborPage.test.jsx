@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import '../../utilities/blobText.js';
 import RegistrazioneNeighborPage from '../../../src/sottosistemi/gestione_neighbor/pages/RegistrazioneNeighborPage.jsx';
 import { cercaComunita } from '../../../src/services/comunitaService.js';
 
@@ -148,7 +149,15 @@ async function inviaModulo() {
     container.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
-    await Promise.resolve();
+    await vi.waitFor(() => {
+      if (
+        onRegistrazione.mock.calls.length > 0
+        || container.querySelector('[aria-invalid="true"]')
+      ) {
+        return;
+      }
+      throw new Error('La validazione del modulo non è ancora terminata');
+    });
   });
 }
 
@@ -176,6 +185,13 @@ afterEach(async () => {
   container = undefined;
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
   vi.clearAllMocks();
+});
+
+it('legge i byte dei frammenti restituiti da File.slice', async () => {
+  const file = new File(['%PDF-1.4\n%%EOF\n'], 'documento.pdf');
+
+  await expect(file.slice(0, 5).text()).resolves.toBe('%PDF-');
+  await expect(file.slice(-6).text()).resolves.toBe('%%EOF\n');
 });
 
 it.each([
@@ -288,6 +304,9 @@ it('accetta la data minima di nascita ammessa', async () => {
   await impostaFile(creaPdf());
   await inviaModulo();
 
+  expect(
+    container.querySelector('[name="dataNascita"]').getAttribute('aria-invalid'),
+  ).not.toBe('true');
   expect(onRegistrazione).toHaveBeenCalledOnce();
   expect(onRegistrazione).toHaveBeenCalledWith(
     expect.objectContaining({ dataNascita }),
@@ -303,6 +322,9 @@ it('accetta la data massima che garantisce diciotto anni', async () => {
   await impostaFile(creaPdf());
   await inviaModulo();
 
+  expect(
+    container.querySelector('[name="dataNascita"]').getAttribute('aria-invalid'),
+  ).not.toBe('true');
   expect(onRegistrazione).toHaveBeenCalledOnce();
   expect(onRegistrazione).toHaveBeenCalledWith(
     expect.objectContaining({ dataNascita }),
