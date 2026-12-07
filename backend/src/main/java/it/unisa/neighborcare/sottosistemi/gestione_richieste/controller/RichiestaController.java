@@ -82,9 +82,7 @@ public class RichiestaController {
 
     @GetMapping("/mie")
     public List<RichiestaDTO> mie(Authentication authentication) {
-        return richiestaService.ottieniRichiesteBeneficiario(authentication).stream()
-            .map(RichiestaDTO::daEntita)
-            .toList();
+        return richiestaService.ottieniRichiesteBeneficiario(authentication);
     }
 
     @GetMapping("/assegnate")

@@ -31,6 +31,7 @@ import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioN
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioCompletoDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDettaglioParzialeDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.DatiIAInvalidiException;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAService;
@@ -184,12 +185,21 @@ public class RichiestaService {
         return richiesta;
     }
 
-    public List<Richiesta> ottieniRichiesteBeneficiario(Authentication authentication) {
+    public List<RichiestaDTO> ottieniRichiesteBeneficiario(Authentication authentication) {
         UtenteAutenticato utente = utenteAutenticato(authentication);
         if (utente == null || !RuoloUtente.BENEFICIARIO.equals(utente.getRuolo())) {
             throw new SecurityException("Solo un Beneficiario può consultare le proprie richieste");
         }
-        return richiestaDAO.trovaPerBeneficiario(utente.getIdUtente());
+        return richiestaDAO.trovaPerBeneficiario(utente.getIdUtente()).stream()
+            .map(richiesta -> {
+                Neighbor neighbor = neighborDella(richiesta);
+                return RichiestaDTO.daEntita(
+                    richiesta,
+                    neighbor == null ? null : neighbor.getNome(),
+                    neighbor == null ? null : neighbor.getCognome()
+                );
+            })
+            .toList();
     }
 
     public List<Richiesta> ottieniRichiesteAssegnate(Authentication authentication) {
@@ -281,6 +291,18 @@ public class RichiestaService {
         return beneficiarioDAO.trovaPerIdUtente(richiesta.getIdBeneficiario())
             .filter(elemento -> Objects.equals(elemento.getIdComunita(), richiesta.getIdComunita()))
             .orElseThrow(() -> new IllegalStateException("Beneficiario della richiesta non trovato"));
+    }
+
+    private Neighbor neighborDella(Richiesta richiesta) {
+        if (richiesta.getIdNeighbor() == null) {
+            return null;
+        }
+        if (neighborDAO == null) {
+            throw new IllegalStateException("Recupero Neighbor assegnato non disponibile");
+        }
+        return neighborDAO.trovaPerIdUtente(richiesta.getIdNeighbor())
+            .filter(neighbor -> Objects.equals(neighbor.getIdComunita(), richiesta.getIdComunita()))
+            .orElseThrow(() -> new IllegalStateException("Neighbor assegnato alla richiesta non trovato"));
     }
 
     private Richiesta richiestaPerComunita(Integer idRichiesta, Integer idComunita) {
