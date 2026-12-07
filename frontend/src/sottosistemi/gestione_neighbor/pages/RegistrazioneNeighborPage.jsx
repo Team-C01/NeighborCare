@@ -221,6 +221,8 @@ function RegistrazioneNeighborPage({ onRegistrazione, onLogin, onClearError, err
             id="immagine-documento-neighbor"
             type="file"
             accept="application/pdf,.pdf"
+            aria-invalid={Boolean(erroreFile)}
+            aria-describedby={erroreFile ? 'errore-file-neighbor' : undefined}
             onChange={(evento) => {
               setFileDocumento(evento.target.files?.[0] ?? null);
               setErroreFile('');
@@ -228,7 +230,7 @@ function RegistrazioneNeighborPage({ onRegistrazione, onLogin, onClearError, err
             }}
             required
           />
-          {erroreFile && <p className="messaggio-errore" role="alert">{erroreFile}</p>}
+          {erroreFile && <p id="errore-file-neighbor" className="messaggio-errore" role="alert">{erroreFile}</p>}
           {errore && <p className="messaggio-errore" role="alert">{errore}</p>}
           <button className="pulsante-primario" type="submit" disabled={invioInCorso}>
             {invioInCorso ? 'Registrazione in corso…' : 'Registrati'}
