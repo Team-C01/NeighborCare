@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -96,6 +97,12 @@ class RichiestaPresaInCaricoTest {
         richiesta.setDescrizione("Ritiro di una spesa già preparata");
         richiesta.setLuogoRitiro("Via Roma 123, Salerno");
         richiesta.setLuogoConsegna("Via Verdi 456, Salerno");
+        richiesta.setDataRitiro(LocalDateTime.of(2027, 6, 3, 10, 0));
+        richiesta.setDataConsegna(LocalDateTime.of(2027, 6, 3, 11, 0));
+        richiesta.setInizioFasciaRitiro(LocalDateTime.of(2027, 6, 3, 10, 0));
+        richiesta.setFineFasciaRitiro(LocalDateTime.of(2027, 6, 3, 11, 0));
+        richiesta.setInizioFasciaConsegna(LocalDateTime.of(2027, 6, 3, 11, 0));
+        richiesta.setFineFasciaConsegna(LocalDateTime.of(2027, 6, 3, 12, 0));
         richiesta.setIdComunita(ID_COMUNITA);
         richiesta.setIdBeneficiario(ID_BENEFICIARIO);
         richiesta.setStato(StatoRichiesta.IN_ATTESA);
@@ -154,6 +161,11 @@ class RichiestaPresaInCaricoTest {
 
         assertEquals("Via Roma 123, Salerno", dettagli.luogoRitiro());
         assertEquals("Via Verdi 456, Salerno", dettagli.luogoConsegna());
+        assertEquals(LocalDateTime.of(2027, 6, 3, 10, 0), dettagli.dataRitiro());
+        assertEquals(LocalDateTime.of(2027, 6, 3, 10, 0), dettagli.inizioFasciaRitiro());
+        assertEquals(LocalDateTime.of(2027, 6, 3, 11, 0), dettagli.fineFasciaRitiro());
+        assertEquals(LocalDateTime.of(2027, 6, 3, 11, 0), dettagli.inizioFasciaConsegna());
+        assertEquals(LocalDateTime.of(2027, 6, 3, 12, 0), dettagli.fineFasciaConsegna());
         assertEquals("Ada", dettagli.nomeBeneficiario());
         assertEquals("Rossi", dettagli.cognomeBeneficiario());
 

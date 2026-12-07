@@ -90,7 +90,17 @@ class RichiestaControllerTest {
 
     @Test
     void mieRestituisceLeRichiesteNelFormatoDiPresentazione() {
-        Richiesta richiesta = richiesta("REQ-23052027-0099");
+        RichiestaDTO richiesta = new RichiestaDTO(
+            1,
+            "REQ-23052027-0099",
+            "Ritiro spesa",
+            "Ritiro di una spesa già preparata",
+            "Via Roma 20, Salerno",
+            "Via Verdi 15, Salerno",
+            "Luca",
+            "Bianchi",
+            "IN_ATTESA"
+        );
         when(richiestaService.ottieniRichiesteBeneficiario(authentication))
             .thenReturn(List.of(richiesta));
 
@@ -98,6 +108,8 @@ class RichiestaControllerTest {
 
         assertEquals(1, risposta.size());
         assertEquals("REQ-23052027-0099", risposta.get(0).codiceRichiesta());
+        assertEquals("Luca", risposta.get(0).nomeNeighbor());
+        assertEquals("Bianchi", risposta.get(0).cognomeNeighbor());
         assertEquals("IN_ATTESA", risposta.get(0).stato());
         verify(richiestaService).ottieniRichiesteBeneficiario(authentication);
     }
@@ -183,6 +195,9 @@ class RichiestaControllerTest {
             "Ritiro di una spesa già preparata",
             "Via Roma 20, Salerno",
             "Via Verdi 15, Salerno",
+            LocalDateTime.of(2027, 5, 23, 10, 0),
+            LocalDateTime.of(2027, 5, 23, 10, 0),
+            LocalDateTime.of(2027, 5, 23, 11, 0),
             LocalDateTime.of(2027, 5, 23, 11, 0),
             LocalDateTime.of(2027, 5, 23, 12, 0),
             "Ada",
@@ -202,6 +217,9 @@ class RichiestaControllerTest {
             "Ritiro di una spesa già preparata",
             "Via Roma 20, Salerno",
             "Via Verdi 15, Salerno",
+            LocalDateTime.of(2027, 5, 23, 10, 0),
+            LocalDateTime.of(2027, 5, 23, 10, 0),
+            LocalDateTime.of(2027, 5, 23, 11, 0),
             LocalDateTime.of(2027, 5, 23, 11, 0),
             LocalDateTime.of(2027, 5, 23, 12, 0),
             "Ada",

@@ -5,6 +5,7 @@ import BachecaRichieste from '../../../src/sottosistemi/gestione_richieste/pages
 
 const richiestaService = vi.hoisted(() => ({
   accettaRichiesta: vi.fn(),
+  ottieniDettagliCompleti: vi.fn(),
   ottieniDettagliParziali: vi.fn(),
   ottieniRichiesteAssegnate: vi.fn(),
   ottieniRichiesteDisponibili: vi.fn(),
@@ -19,6 +20,12 @@ const richiestaDisponibile = {
   idRichiesta: 12,
   codiceRichiesta: 'REQ-04122026-0012',
   tipologiaCommissione: 'Ritiro spesa',
+};
+
+const richiestaAssegnata = {
+  idRichiesta: richiestaDisponibile.idRichiesta,
+  codiceRichiesta: richiestaDisponibile.codiceRichiesta,
+  stato: 'ACCETTATA',
 };
 
 const dettagliParziali = {
@@ -44,13 +51,13 @@ let root;
 let geolocationDescriptor;
 let getCurrentPosition;
 
-async function renderBacheca() {
+async function renderBacheca(props = {}) {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
 
-  await act(async () => root.render(<BachecaRichieste />));
+  await act(async () => root.render(<BachecaRichieste {...props} />));
   return container;
 }
 
@@ -88,6 +95,7 @@ beforeEach(() => {
   ]);
   richiestaService.ottieniRichiesteAssegnate.mockResolvedValue([]);
   richiestaService.ottieniDettagliParziali.mockResolvedValue(dettagliParziali);
+  richiestaService.ottieniDettagliCompleti.mockResolvedValue(dettagliCompleti);
   richiestaService.accettaRichiesta.mockResolvedValue(dettagliCompleti);
 
   geolocationDescriptor = Object.getOwnPropertyDescriptor(
@@ -281,6 +289,51 @@ it('mantiene i dettagli parziali dopo un errore di rete e consente un nuovo tent
   expect(app.textContent).toContain('Hai accettato la richiesta');
   expect(app.textContent).toContain('Via Verdi 456, Salerno');
   expect(app.textContent).toContain('Ada Rossi');
+});
+
+it('se il caricamento dei dettagli assegnati fallisce, mostra un avviso e consente di riprovare', async () => {
+  richiestaService.ottieniRichiesteAssegnate.mockResolvedValueOnce([
+    richiestaAssegnata,
+  ]);
+  richiestaService.ottieniDettagliCompleti
+    .mockRejectedValueOnce(new TypeError('Connessione non disponibile'))
+    .mockResolvedValueOnce(dettagliCompleti);
+
+  const app = await renderBacheca({ sezione: 'assegnate' });
+
+  expect(richiestaService.ottieniDettagliCompleti).toHaveBeenCalledWith(12);
+  expect(app.querySelector('[aria-label="Richieste assegnate"]')).not.toBeNull();
+  expect(app.textContent).toContain('Riprova con «Apri dettagli completi».');
+
+  await clicca(
+    [...app.querySelectorAll('button')].find(
+      (pulsante) => pulsante.textContent.trim() === 'Apri dettagli completi',
+    ),
+  );
+
+  expect(richiestaService.ottieniDettagliCompleti).toHaveBeenCalledTimes(2);
+  expect(app.textContent).toContain('Via Verdi 456, Salerno');
+  expect(app.textContent).toContain('Ada Rossi');
+});
+
+it('mantiene visibile la bacheca se fallisce anche il nuovo tentativo di caricare i dettagli assegnati', async () => {
+  richiestaService.ottieniRichiesteAssegnate.mockResolvedValueOnce([
+    richiestaAssegnata,
+  ]);
+  richiestaService.ottieniDettagliCompleti
+    .mockRejectedValueOnce(new TypeError('Connessione non disponibile'))
+    .mockRejectedValueOnce(new TypeError('Connessione non disponibile'));
+
+  const app = await renderBacheca({ sezione: 'assegnate' });
+  await clicca(
+    [...app.querySelectorAll('button')].find(
+      (pulsante) => pulsante.textContent.trim() === 'Apri dettagli completi',
+    ),
+  );
+
+  expect(richiestaService.ottieniDettagliCompleti).toHaveBeenCalledTimes(2);
+  expect(app.querySelector('[aria-label="Richieste assegnate"]')).not.toBeNull();
+  expect(app.textContent).toContain('Riprova con «Apri dettagli completi».');
 });
 
 it('TC_NB_06.7: mostra i dettagli completi dopo una presa in carico riuscita', async () => {
