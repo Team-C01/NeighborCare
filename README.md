@@ -4,7 +4,7 @@
 
 Progetto universitario di Ingegneria del Software (**IS**) e Gestione dei Progetti Software (**GPS**), Università di Salerno.
 
-<p style="text-align: center; align-content: center"> 
+<p style="text-align: center; align-content: center">
 <a href="#Funzionalità">Funzionalità</a> |
 <a href="#Architettura">Architettura</a> |
 <a href="#Struttura">Struttura</a> |
@@ -141,4 +141,10 @@ Lo sviluppo manuale è supportato con branch, PR, test e review. Il report AI ai
 
 ## SonarQube Cloud
 
-Importare la repository pubblica in SonarQube Cloud e scegliere un piano gratuito compatibile. Impostare in Settings > Secrets and variables > Actions le variabili `SONAR_PROJECT_KEY`, `SONAR_ORGANIZATION` e il secret `SONAR_TOKEN`. Disattivare Automatic Analysis nel progetto Sonar per evitare doppie analisi. La CI analizza Java e React su main e sulle PR interne verso main; senza le variabili il controllo viene saltato. La prima analisi deve stabilire la baseline di main. Sonar riporta il Quality Gate nel proprio dashboard: rimane consultivo (non è un check obbligatorio). La CI produce JaCoCo XML per Java e LCOV tramite Vitest V8 per React, e Sonar li importa; la soglia del Quality Gate non viene abbassata. Il report JUnit contiene gli esiti, non la copertura del codice.
+Importare la repository pubblica in SonarQube Cloud e scegliere un piano gratuito compatibile. Impostare in Settings > Secrets and variables > Actions le variabili `SONAR_PROJECT_KEY`, `SONAR_ORGANIZATION` e il secret `SONAR_TOKEN`. 
+
+Disattivare Automatic Analysis nel progetto Sonar per evitare doppie analisi. La CI analizza Java e React su main e sulle PR interne verso main; senza le variabili il controllo viene saltato. 
+
+La prima analisi deve stabilire la baseline di main. Sonar riporta il Quality Gate nel proprio dashboard: rimane consultivo (non è un check obbligatorio). 
+
+La CI produce JaCoCo XML per Java e LCOV tramite Vitest V8 per React, e Sonar li importa; la soglia del Quality Gate non viene abbassata. Il report JUnit contiene gli esiti, non la copertura del codice.
