@@ -4,7 +4,11 @@
 
 Progetto universitario di Ingegneria del Software (**IS**) e Gestione dei Progetti Software (**GPS**), Università di Salerno.
 
-<p style="text-align: center"> <a href="#Struttura">Struttura</a> |
+<p style="text-align: center; align-content: center"> 
+<a href="#Funzionalità">Funzionalità</a> |
+<a href="#Architettura">Architettura</a> |
+<a href="#Struttura">Struttura</a> |
+<a href="#Documentazione">Documentazione</a> |
 <a href="#avvio-locale">Avvio Locale</a> |
 <a href="#flusso-di-lavoro">Flusso di lavoro</a> |
 <a href="#Configurazione">Configurazione</a> |
@@ -12,7 +16,7 @@ Progetto universitario di Ingegneria del Software (**IS**) e Gestione dei Proget
 
 ## Che cos'è NeighborCare?
 
-**NeighborCare** è una piattaforma di vicinato che ha come obiettivo aiutare gli anziani o persone con difficoltà motorie nel compiere commissioni quotidiane. 
+**NeighborCare** è una piattaforma di vicinato che ha come obiettivo aiutare gli anziani o persone con difficoltà motorie nel compiere commissioni quotidiane.
 
 L'aiuto viene fornito dai **Neighbors**, volontari appartenenti a una **Comunità**, i quali prendono in carico le richieste dei **Beneficiari**, anziani, persone con difficoltà, o un loro familiare, che hanno bisogno di un aiuto nello svolgere una commissione, come il fare la spesa o ritirare un pacco.
 
@@ -31,8 +35,6 @@ Il progetto ha preso vita grazie ai corsi **IS** e **GPS** e contiene il Require
 ## Architettura
 
 Il sistema separa presentazione, logica applicativa, persistenza. Docker Compose organizza le componenti all'interno di un container.
-
-## Architettura
 
 ```mermaid
 flowchart LR
@@ -74,19 +76,24 @@ I workflow agentici usano Copilot CLI con un runner condiviso: preparazione del 
 
 ## Documentazione
 
-La documentazione versionata costituisce la baseline di riferimento per l'analisi dei requisiti, la progettazione architetturale e il testing di NeighborCare. I documenti RAD e SDD, adottati come riferimento ufficiale dal team, descrivono rispettivamente i requisiti del sistema e la sua progettazione.
+La documentazione versionata costituisce la baseline di riferimento per l'analisi dei requisiti, la progettazione architetturale, il design dei componenti e il testing di NeighborCare. I documenti RAD e SDD, adottati come riferimenti ufficiali dal team, descrivono rispettivamente i requisiti del sistema e la sua progettazione.
 
 | Documento | Contenuto |
 | --- | --- |
 | [RAD](docs/rad/C01_RAD.pdf) | Requirements Analysis Document: requisiti funzionali e non funzionali, attori, scenari, casi d'uso, modelli di interazione e mockup dell'interfaccia. |
-| [SDD](docs/sdd/C01_SDD.pdf) | Software Design Document: architettura Three-Tier, sottosistemi, dipendenze, componenti, persistenza, deployment ed Entity Class Diagram. |
-| [DPD](docs/dpd/DPD.md) | Design Pattern Document: descrizione e applicazione dei pattern Adapter, Facade, Singleton e Strategy, con relativi diagrammi UML. |
-| [Casi d'uso](docs/rad/uc/) | Struttura Markdown per la descrizione dei casi d'uso e dei relativi flussi operativi. |
+| [SDD](docs/sdd/C01_SDD.pdf) | Software Design Document: architettura Three-Tier, livelli applicativi, sottosistemi, dipendenze, componenti, persistenza, deployment e Class Diagram. |
+| [DPD](docs/dpd/DPD.md) | Design Pattern Document: descrizione e applicazione dei pattern Adapter, Facade, Singleton e Strategy, con motivazioni progettuali e diagrammi UML. |
+| [Casi d'uso](docs/rad/uc/) | Documentazione dei casi d'uso attraverso descrizioni testuali e flussi operativi. |
 | [Modelli UML – RAD](docs/modelli/rad/) | Diagrammi di analisi: Use Case, Sequence, Statechart, Activity e Navigational Path. |
 | [Modelli UML – SDD](docs/modelli/sdd/) | Diagrammi di progettazione: dipendenze tra sottosistemi, architettura a livelli, deployment e diagrammi delle classi. |
-| [Category Partition (CP)](docs/test/CP_UC_XX.md) | Esempio di tecnica di progettazione dei test mediante categorie, scelte e vincoli sugli input. |
-| [Test Frame (TF)](docs/test/TF_UC_XX.md) | Esempio di definizione dei casi di test, con precondizioni, input e risultati attesi. |
-| [Indice degli artefatti](docs/README.md) | Catalogo della documentazione, organizzazione delle cartelle e collegamenti tra requisiti, modelli e testing. |
+| [Modelli UML – DPD](docs/modelli/dpd/) | Diagrammi UML dei design pattern adottati: Adapter, Facade, Singleton e Strategy. |
+| [Category Partition (CP)](docs/test/) | Markdown dei test mediante categorie, scelte e vincoli sugli input. |
+| [Test Frame (TF)](docs/test/) | Markdown delle specificazioni dei test, con precondizioni, input e risultati attesi. |
+| [Guida operativa](docs/agentic-workflow-iterazioni.md) | Descrizione del workflow di sviluppo, delle fasi degli agenti, delle procedure di implementazione, testing, revisione e gestione delle Issue e Pull Request. |
+| [Convenzioni di progetto](AGENTS.md) | Contesto architetturale, stack tecnologico, convenzioni di sviluppo, comandi e regole operative condivise. |
+| [Manuali](docs/manuali)| Manuali di installazione e d'uso.|
+
+Per una panoramica completa consultare l'[indice della documentazione](docs/README.md).
 
 ## Avvio locale
 
