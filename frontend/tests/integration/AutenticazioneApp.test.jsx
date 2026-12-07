@@ -194,20 +194,43 @@ async function inviaRegistrazione(app) {
     app.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
-    await vi.waitFor(() => {
-      const servizioChiamato = registrazione.registraBeneficiario.mock.calls.length > 0
-        || neighborService.registraNeighbor.mock.calls.length > 0;
-      const modulo = app.querySelector('form');
-      const erroreAccessibile = app.querySelector('[role="alert"]');
-      const campoInvalido = app.querySelector('[aria-invalid="true"]');
-      if (
-        (servizioChiamato && (!modulo || erroreAccessibile))
-        || (!servizioChiamato && campoInvalido)
-      ) {
-        return;
-      }
-      throw new Error('La registrazione non ha ancora prodotto un esito osservabile');
-    });
+  });
+
+  await vi.waitFor(() => {
+    const beneficiarioChiamato =
+      registrazione.registraBeneficiario.mock.calls.length > 0;
+    const neighborChiamato =
+      neighborService.registraNeighbor.mock.calls.length > 0;
+    const modulo = app.querySelector('form');
+    const erroreAccessibile = app.querySelector('[role="alert"]');
+    const testoErrore = erroreAccessibile?.textContent.trim();
+    const campoInvalido = app.querySelector('[aria-invalid="true"]');
+    const beneficiarioCompletato = beneficiarioChiamato
+      && app.querySelector('nav[aria-label="Navigazione Beneficiario"]');
+    const avvisoNeighbor = app.querySelector('[role="alert"], [role="status"]');
+    const neighborCompletato = neighborChiamato
+      && !modulo
+      && app.querySelector('label[for="email"]')
+      && /registrazion.*success|success.*registrazion/i.test(
+        avvisoNeighbor?.textContent ?? '',
+      )
+      && /verifica/i.test(avvisoNeighbor?.textContent ?? '');
+    const erroreServizio = (beneficiarioChiamato || neighborChiamato)
+      && modulo
+      && testoErrore;
+    const erroreValidazione = !beneficiarioChiamato
+      && !neighborChiamato
+      && campoInvalido;
+
+    if (
+      beneficiarioCompletato
+      || neighborCompletato
+      || erroreServizio
+      || erroreValidazione
+    ) {
+      return;
+    }
+    throw new Error('La registrazione non ha ancora prodotto un esito osservabile');
   });
 }
 

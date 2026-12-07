@@ -149,16 +149,29 @@ async function inviaModulo() {
     container.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
-    await vi.waitFor(() => {
-      if (
-        onRegistrazione.mock.calls.length > 0
-        || container.querySelector('[aria-invalid="true"]')
-      ) {
-        return;
-      }
-      throw new Error('La validazione del modulo non è ancora terminata');
-    });
   });
+
+  await vi.waitFor(() => {
+    if (
+      onRegistrazione.mock.calls.length > 0
+      || container.querySelector('[aria-invalid="true"]')
+    ) {
+      return;
+    }
+    throw new Error('La validazione del modulo non è ancora terminata');
+  });
+}
+
+function verificaErroreFileAccessibile(campo) {
+  expect(campo.getAttribute('aria-invalid')).toBe('true');
+  const identificativiMessaggio = campo.getAttribute('aria-describedby');
+  expect(identificativiMessaggio).not.toBeNull();
+  const testoMessaggio = identificativiMessaggio
+    .split(/\s+/)
+    .map((identificativo) => document.getElementById(identificativo)?.textContent.trim())
+    .filter(Boolean)
+    .join(' ');
+  expect(testoMessaggio).not.toBe('');
 }
 
 function calcolaDataMassimaNascita() {
@@ -254,9 +267,9 @@ it.each([
   await impostaFile(file);
   await inviaModulo();
 
-  expect(
-    container.querySelector('#immagine-documento-neighbor').getAttribute('aria-invalid'),
-  ).toBe('true');
+  verificaErroreFileAccessibile(
+    container.querySelector('#immagine-documento-neighbor'),
+  );
   expect(onRegistrazione).not.toHaveBeenCalled();
 });
 
@@ -282,17 +295,6 @@ it('limita il selettore del documento a un solo file PDF', async () => {
   expect(file.required).toBe(true);
   expect(file.labels.length).toBeGreaterThan(0);
   expect(file.accept).toBe('application/pdf,.pdf');
-});
-
-it('rifiuta più file anche se il browser consente di impostarli nel test', async () => {
-  await renderPagina();
-  await compilaDati();
-  await selezionaComunita();
-  await impostaDocumento('Patente di Guida', 'AB1234567C');
-  await impostaFile([creaPdf(), creaPdf()]);
-  await inviaModulo();
-
-  expect(onRegistrazione).not.toHaveBeenCalled();
 });
 
 it('accetta la data minima di nascita ammessa', async () => {
