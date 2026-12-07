@@ -15,6 +15,7 @@ import it.unisa.neighborcare.model.dao.BeneficiarioDAO;
 import it.unisa.neighborcare.model.dao.ComunitaDAO;
 import it.unisa.neighborcare.model.dao.UtenteRegistratoDAO;
 import it.unisa.neighborcare.model.entity.Beneficiario;
+import it.unisa.neighborcare.model.entity.UtenteRegistrato;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.controller.RegistrazioneBeneficiarioDTO;
 
 @Service
@@ -45,28 +46,8 @@ public class RegistrazioneService {
 
     @Transactional
     public Beneficiario registra(RegistrazioneBeneficiarioDTO dati) {
-        valida(dati);
-        if (!comunitaDAO.esisteConCoordinatore(dati.idComunita())) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Seleziona una comunità esistente con un Coordinatore"
-            );
-        }
-        if (utenteRegistratoDAO.trovaPerEmail(dati.email()).isPresent()) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Questo indirizzo email è già registrato."
-            );
-        }
-
-        Beneficiario beneficiario = new Beneficiario();
-        beneficiario.setNome(dati.nome());
-        beneficiario.setCognome(dati.cognome());
-        beneficiario.setDataNascita(dati.dataNascita());
-        beneficiario.setIndirizzo(dati.indirizzo());
-        beneficiario.setEmail(dati.email().toLowerCase(Locale.ROOT));
-        beneficiario.setPasswordHash(passwordEncoder.encode(dati.password()));
-        beneficiario.setIdComunita(dati.idComunita());
+        UtenteRegistrato utente = preparaUtente(dati);
+        Beneficiario beneficiario = creaBeneficiario(dati, utente);
 
         try {
             int idUtente = utenteRegistratoDAO.inserisci(beneficiario);
@@ -75,13 +56,62 @@ public class RegistrazioneService {
             );
             beneficiarioDAO.inserisciConUtenteEsistente(beneficiario);
         } catch (DuplicateKeyException errore) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Questo indirizzo email è già registrato.",
-                errore
-            );
+            throw emailDuplicata(errore);
         }
         return beneficiario;
+    }
+
+    @Transactional
+    public UtenteRegistrato creaUtenteRegistrato(RegistrazioneBeneficiarioDTO dati) {
+        UtenteRegistrato utente = preparaUtente(dati);
+        try {
+            utenteRegistratoDAO.inserisci(utente);
+        } catch (DuplicateKeyException errore) {
+            throw emailDuplicata(errore);
+        }
+        return utente;
+    }
+
+    private UtenteRegistrato preparaUtente(RegistrazioneBeneficiarioDTO dati) {
+        valida(dati);
+        if (!comunitaDAO.esisteConCoordinatore(dati.idComunita())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Seleziona una comunità esistente con un Coordinatore"
+            );
+        }
+        if (utenteRegistratoDAO.trovaPerEmail(dati.email()).isPresent()) {
+            throw emailDuplicata(null);
+        }
+
+        UtenteRegistrato utente = new UtenteRegistrato();
+        utente.setNome(dati.nome());
+        utente.setCognome(dati.cognome());
+        utente.setDataNascita(dati.dataNascita());
+        utente.setIndirizzo(dati.indirizzo());
+        utente.setEmail(dati.email().toLowerCase(Locale.ROOT));
+        utente.setPasswordHash(passwordEncoder.encode(dati.password()));
+        return utente;
+    }
+
+    private Beneficiario creaBeneficiario(RegistrazioneBeneficiarioDTO dati, UtenteRegistrato utente) {
+        Beneficiario beneficiario = new Beneficiario();
+        beneficiario.setNome(utente.getNome());
+        beneficiario.setCognome(utente.getCognome());
+        beneficiario.setDataNascita(utente.getDataNascita());
+        beneficiario.setIndirizzo(utente.getIndirizzo());
+        beneficiario.setEmail(utente.getEmail());
+        beneficiario.setPasswordHash(utente.getPasswordHash());
+        beneficiario.setIdComunita(dati.idComunita());
+        return beneficiario;
+    }
+
+    private ResponseStatusException emailDuplicata(Throwable errore) {
+        return new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Questo indirizzo email è già registrato.",
+            errore
+        );
     }
 
     private void valida(RegistrazioneBeneficiarioDTO dati) {

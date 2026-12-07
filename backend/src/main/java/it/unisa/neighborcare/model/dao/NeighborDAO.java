@@ -8,6 +8,7 @@ import it.unisa.neighborcare.model.entity.StatoNeighbor;
 
 public interface NeighborDAO {
     int inserisci(Neighbor neighbor);
+    void inserisciConUtenteEsistente(Neighbor neighbor);
     Optional<Neighbor> trovaPerCodice(String codiceNeighbor);
     Optional<Neighbor> trovaPerIdUtente(Integer idUtente);
     Optional<Neighbor> trovaPerIdUtenteConLock(Integer idUtente);

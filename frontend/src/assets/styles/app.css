@@ -209,7 +209,8 @@ button:disabled {
   font-weight: 700;
 }
 
-.modulo-registrazione input {
+.modulo-registrazione input,
+.modulo-registrazione select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.6rem 0.75rem;

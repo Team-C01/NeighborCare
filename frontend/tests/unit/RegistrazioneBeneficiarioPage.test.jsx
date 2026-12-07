@@ -2,10 +2,10 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import RegistrazioneBeneficiarioPage from '../../src/sottosistemi/gestione_utenti/pages/RegistrazioneBeneficiarioPage.jsx';
-import { cercaComunita } from '../../src/sottosistemi/gestione_utenti/services/registrazioneService.js';
+import { cercaComunita } from '../../src/services/comunitaService.js';
 
 vi.mock(
-  '../../src/sottosistemi/gestione_utenti/services/registrazioneService.js',
+  '../../src/services/comunitaService.js',
   () => ({ cercaComunita: vi.fn() }),
 );
 

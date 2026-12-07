@@ -3,6 +3,7 @@ import { inviaRichiestaApi } from '../../../src/services/apiClient.js';
 import {
   attivaNeighbor,
   disattivaNeighbor,
+  registraNeighbor,
   ottieniNeighborsInAttesa,
   ottieniProfiloNeighbor,
   ottieniNeighborsVerificati,
@@ -23,6 +24,45 @@ it('recupera l’elenco dei Neighbor in attesa', async () => {
 
   await expect(ottieniNeighborsInAttesa()).resolves.toEqual([]);
   expect(inviaRichiestaApi).toHaveBeenCalledWith('/coordinatore/neighbors/in-attesa');
+});
+
+it('invia la registrazione Neighbor come multipart senza alterare i campi', async () => {
+  const documento = new File(['%PDF-1.7'], 'documento.pdf', {
+    type: 'application/pdf',
+  });
+  const dati = {
+    nome: 'Ada',
+    cognome: 'Rossi',
+    dataNascita: '1990-01-01',
+    indirizzo: 'Via Roma 1, Salerno',
+    email: 'neighbor@example.test',
+    password: 'Sicura-2026!',
+    idComunita: 42,
+    tipoDocumento: "Carta d'Identità Elettronica",
+    codiceDocumento: 'AB12345CD',
+    immagineDocumento: documento,
+  };
+  vi.mocked(inviaRichiestaApi).mockResolvedValueOnce(undefined);
+
+  await registraNeighbor(dati);
+
+  expect(inviaRichiestaApi).toHaveBeenCalledOnce();
+  const [percorso, opzioni] = vi.mocked(inviaRichiestaApi).mock.calls[0];
+  expect(percorso).toBe('/auth/registrazione');
+  expect(opzioni.method).toBe('POST');
+  expect(opzioni.body).toBeInstanceOf(FormData);
+  for (const [nome, valore] of Object.entries(dati)) {
+    const valoreInviato = opzioni.body.get(nome);
+    if (valore instanceof File) {
+      expect(valoreInviato).toMatchObject({
+        name: valore.name,
+        size: valore.size,
+        type: valore.type,
+      });
+    } else {
+      expect(valoreInviato).toBe(String(valore));
+    }
+  }
 });
 
 it('codifica il codice Neighbor nel percorso del profilo', async () => {

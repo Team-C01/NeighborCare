@@ -1,7 +1,9 @@
 package it.unisa.neighborcare.sottosistemi.gestione_neighbor.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,8 @@ import it.unisa.neighborcare.model.entity.Neighbor;
 import it.unisa.neighborcare.model.entity.Notifica;
 import it.unisa.neighborcare.model.entity.StatoNeighbor;
 import it.unisa.neighborcare.model.entity.TipoNotifica;
+import it.unisa.neighborcare.sottosistemi.gestione_utenti.controller.RegistrazioneBeneficiarioDTO;
+import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.RegistrazioneService;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.EsitoInvioNotifica;
 import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaService;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.CampoObbligatorioStrategy;
@@ -24,19 +28,56 @@ import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.ValidatoreC
 
 @Service
 public class NeighborService {
+    private static final Pattern CODICE_DOCUMENTO_ELETTRONICA = Pattern.compile("^[A-Z]{2}\\d{5}[A-Z]{2}$");
+    private static final Pattern CODICE_DOCUMENTO_CARTACEA = Pattern.compile("^([A-Z]{2}\\d{7}|\\d{7}[A-Z]{2})$");
+    private static final Pattern CODICE_DOCUMENTO_PATENTE = Pattern.compile("^[A-Z]{2}\\d{7}[A-Z]$");
+    private static final String DOCUMENTO_ELETTRONICA = "Carta d'Identità Elettronica";
+    private static final String DOCUMENTO_CARTACEA = "Carta d'Identità Cartacea";
+    private static final String DOCUMENTO_PATENTE = "Patente di Guida";
     private final ValidatoreCampo validatoreMotivo = creaValidatoreMotivo();
     private final NeighborDAO neighborDAO;
     private final RichiestaDAO richiestaDAO;
     private final NotificaService notificaService;
+    private final RegistrazioneService registrazioneService;
 
     public NeighborService(
         NeighborDAO neighborDAO,
         RichiestaDAO richiestaDAO,
-        NotificaService notificaService
+        NotificaService notificaService,
+        RegistrazioneService registrazioneService
     ) {
         this.neighborDAO = neighborDAO;
         this.richiestaDAO = richiestaDAO;
         this.notificaService = notificaService;
+        this.registrazioneService = registrazioneService;
+    }
+
+    @Transactional
+    public Neighbor registra(
+        RegistrazioneBeneficiarioDTO datiUtente,
+        String tipoDocumento,
+        String codiceDocumento,
+        byte[] immagineDocumento
+    ) {
+        validaDocumento(tipoDocumento, codiceDocumento, immagineDocumento);
+        var utente = registrazioneService.creaUtenteRegistrato(datiUtente);
+
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(utente.getIdUtente());
+        neighbor.setNome(utente.getNome());
+        neighbor.setCognome(utente.getCognome());
+        neighbor.setDataNascita(utente.getDataNascita());
+        neighbor.setIndirizzo(utente.getIndirizzo());
+        neighbor.setEmail(utente.getEmail());
+        neighbor.setPasswordHash(utente.getPasswordHash());
+        neighbor.setIdComunita(datiUtente.idComunita());
+        neighbor.setCodiceNeighbor(String.format(Locale.ROOT, "NB%04d", utente.getIdUtente()));
+        neighbor.setStatoNeighbor(StatoNeighbor.IN_ATTESA_DI_VERIFICA);
+        neighbor.setTipoDocumento(tipoDocumento);
+        neighbor.setCodiceDocumento(codiceDocumento);
+        neighbor.setImmagineDocumento(immagineDocumento);
+        neighborDAO.inserisciConUtenteEsistente(neighbor);
+        return neighbor;
     }
 
     @Transactional(readOnly = true)
@@ -228,6 +269,48 @@ public class NeighborService {
         if (note != null && note.length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le note non possono superare 255 caratteri");
         }
+    }
+
+    private void validaDocumento(String tipoDocumento, String codiceDocumento, byte[] immagineDocumento) {
+        Pattern formato = switch (tipoDocumento == null ? "" : tipoDocumento) {
+            case DOCUMENTO_ELETTRONICA -> CODICE_DOCUMENTO_ELETTRONICA;
+            case DOCUMENTO_CARTACEA -> CODICE_DOCUMENTO_CARTACEA;
+            case DOCUMENTO_PATENTE -> CODICE_DOCUMENTO_PATENTE;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tipo documento non valido");
+        };
+        if (codiceDocumento == null || !formato.matcher(codiceDocumento).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Codice documento non valido");
+        }
+        if (immagineDocumento == null
+            || immagineDocumento.length < 10
+            || immagineDocumento.length > 5 * 1024 * 1024
+            || !pdfValido(immagineDocumento)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caricare un solo documento PDF valido fino a 5 MB");
+        }
+    }
+
+    private boolean pdfValido(byte[] contenuto) {
+        byte[] intestazione = "%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        for (int indice = 0; indice < intestazione.length; indice++) {
+            if (contenuto[indice] != intestazione[indice]) {
+                return false;
+            }
+        }
+        byte[] fineDocumento = "%%EOF".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        int inizioRicerca = Math.max(intestazione.length, contenuto.length - 1024);
+        for (int indice = inizioRicerca; indice <= contenuto.length - fineDocumento.length; indice++) {
+            boolean corrisponde = true;
+            for (int posizione = 0; posizione < fineDocumento.length; posizione++) {
+                if (contenuto[indice + posizione] != fineDocumento[posizione]) {
+                    corrisponde = false;
+                    break;
+                }
+            }
+            if (corrisponde) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ValidatoreCampo creaValidatoreMotivo() {

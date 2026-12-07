@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import '../utilities/blobText.js';
 import App from '../../src/App.jsx';
 
 const autenticazione = vi.hoisted(() => ({
@@ -9,8 +10,15 @@ const autenticazione = vi.hoisted(() => ({
   effettuaLogout: vi.fn(),
 }));
 const registrazione = vi.hoisted(() => ({
-  cercaComunita: vi.fn(),
   registraBeneficiario: vi.fn(),
+}));
+const neighborService = vi.hoisted(() => ({
+  registraNeighbor: vi.fn(),
+  ottieniNeighborsInAttesa: vi.fn(),
+  ottieniNeighborsVerificati: vi.fn(),
+}));
+const comunitaService = vi.hoisted(() => ({
+  cercaComunita: vi.fn(),
 }));
 const richieste = vi.hoisted(() => ({
   accettaRichiesta: vi.fn(),
@@ -31,6 +39,11 @@ vi.mock(
   '../../src/sottosistemi/gestione_utenti/services/registrazioneService.js',
   () => registrazione,
 );
+vi.mock(
+  '../../src/sottosistemi/gestione_neighbor/services/neighborService.js',
+  () => neighborService,
+);
+vi.mock('../../src/services/comunitaService.js', () => comunitaService);
 vi.mock(
   '../../src/sottosistemi/gestione_richieste/services/richiestaService.js',
   () => richieste,
@@ -82,6 +95,34 @@ function inserisciValore(input, valore) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function inserisciSelezione(select, valore) {
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLSelectElement.prototype,
+    'value',
+  ).set;
+  setter.call(select, valore);
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function creaPdfValido() {
+  const intestazione = '%PDF-1.4\n';
+  const oggettoCatalogo = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+  const oggettoPagine = '2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n';
+  const oggetti = intestazione + oggettoCatalogo + oggettoPagine;
+  const offsetCatalogo = intestazione.length;
+  const offsetPagine = offsetCatalogo + oggettoCatalogo.length;
+  const offsetXref = oggetti.length;
+  const xref = `xref\n0 3\n0000000000 65535 f \n${
+    String(offsetCatalogo).padStart(10, '0')
+  } 00000 n \n${
+    String(offsetPagine).padStart(10, '0')
+  } 00000 n \n`;
+  const trailer = `trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n${offsetXref}\n%%EOF\n`;
+  return new File([oggetti, xref, trailer], 'documento.pdf', {
+    type: 'application/pdf',
+  });
+}
+
 async function apriLogin(app) {
   await clicca(
     [...app.querySelectorAll('button')].find(
@@ -131,12 +172,69 @@ async function compilaRegistrazione(app, email = 'nuova@example.test') {
   await clicca(comunita);
 }
 
+async function compilaRegistrazioneNeighbor(app) {
+  await compilaRegistrazione(app, 'neighbor@example.test');
+  await act(async () => {
+    inserisciSelezione(
+      app.querySelector('#tipo-documento-neighbor'),
+      "Carta d'Identità Elettronica",
+    );
+    inserisciValore(app.querySelector('#codice-documento-neighbor'), 'AB12345CD');
+    const file = app.querySelector('#immagine-documento-neighbor');
+    Object.defineProperty(file, 'files', {
+      configurable: true,
+      value: [creaPdfValido()],
+    });
+    file.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 async function inviaRegistrazione(app) {
   await act(async () => {
     app.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     );
-    await new Promise((resolve) => window.setTimeout(resolve, 0));
+  });
+
+  await vi.waitFor(() => {
+    const beneficiarioChiamato =
+      registrazione.registraBeneficiario.mock.calls.length > 0;
+    const neighborChiamato =
+      neighborService.registraNeighbor.mock.calls.length > 0;
+    const modulo = app.querySelector('form');
+    const moduloLogin = app.querySelector('form.modulo-login');
+    const erroreAccessibile = app.querySelector('[role="alert"]');
+    const testoErrore = erroreAccessibile?.textContent.trim();
+    const campoInvalido = app.querySelector('[aria-invalid="true"]');
+    const beneficiarioCompletato = beneficiarioChiamato
+      && app.querySelector('nav[aria-label="Navigazione Beneficiario"]');
+    const avvisoNeighbor = app.querySelector(
+      'form.modulo-login [role="status"]',
+    );
+    const neighborCompletato = neighborChiamato
+      && app.querySelector('h1#titolo-login')
+      && moduloLogin
+      && !app.querySelector('form.modulo-registrazione')
+      && /registrazione\s+completata/i.test(
+        avvisoNeighbor?.textContent ?? '',
+      )
+      && /in attesa.*verifica/i.test(avvisoNeighbor?.textContent ?? '');
+    const erroreServizio = (beneficiarioChiamato || neighborChiamato)
+      && modulo
+      && testoErrore;
+    const erroreValidazione = !beneficiarioChiamato
+      && !neighborChiamato
+      && campoInvalido;
+
+    if (
+      beneficiarioCompletato
+      || neighborCompletato
+      || erroreServizio
+      || erroreValidazione
+    ) {
+      return;
+    }
+    throw new Error('La registrazione non ha ancora prodotto un esito osservabile');
   });
 }
 
@@ -157,7 +255,7 @@ beforeEach(() => {
   autenticazione.ottieniIdentitaCorrente.mockRejectedValue(
     Object.assign(new Error('Sessione non autenticata'), { status: 401 }),
   );
-  registrazione.cercaComunita.mockResolvedValue([
+  comunitaService.cercaComunita.mockResolvedValue([
     {
       idComunita: 1,
       nome: 'Comunità sintetica',
@@ -168,6 +266,9 @@ beforeEach(() => {
   registrazione.registraBeneficiario.mockResolvedValue(
     creaIdentita('BENEFICIARIO'),
   );
+  neighborService.registraNeighbor.mockResolvedValue(undefined);
+  neighborService.ottieniNeighborsInAttesa.mockResolvedValue([]);
+  neighborService.ottieniNeighborsVerificati.mockResolvedValue([]);
   richieste.ottieniRichiesteMie.mockResolvedValue([]);
   richieste.ottieniRichiesteAssegnate.mockResolvedValue([]);
   richieste.ottieniRichiesteDisponibili.mockResolvedValue([]);
@@ -384,6 +485,70 @@ it('completa la registrazione, aggiorna l’identità e chiude la schermata', as
   ).not.toBeNull();
   expect(app.querySelector('form')).toBeNull();
 });
+
+it('riporta al login dopo la registrazione Neighbor senza creare una sessione', async () => {
+  const app = await renderApp();
+  await apriLogin(app);
+  await cliccaAzione(app, /registrati come neighbor/i);
+  await compilaRegistrazioneNeighbor(app);
+  await inviaRegistrazione(app);
+
+  expect(neighborService.registraNeighbor).toHaveBeenCalledOnce();
+  expect(app.querySelector('h1#titolo-login')).not.toBeNull();
+  expect(app.querySelector('form.modulo-login')).not.toBeNull();
+  expect(app.querySelector('form.modulo-registrazione')).toBeNull();
+  expect(app.querySelector('nav')).toBeNull();
+  expect(app.querySelector('form.modulo-login [role="status"]')?.textContent).toMatch(
+    /registrazione\s+completata/i,
+  );
+  expect(app.querySelector('form.modulo-login [role="status"]')?.textContent).toMatch(
+    /in attesa.*verifica/i,
+  );
+  expect(autenticazione.effettuaLogin).not.toHaveBeenCalled();
+  expect(localStorage.length).toBe(0);
+  expect(sessionStorage.length).toBe(0);
+});
+
+it('mostra un errore accessibile e conserva il form se la registrazione Neighbor fallisce', async () => {
+  neighborService.registraNeighbor.mockRejectedValueOnce(
+    Object.assign(new Error('Email duplicata'), { status: 409 }),
+  );
+  const app = await renderApp();
+  await apriLogin(app);
+  await cliccaAzione(app, /registrati come neighbor/i);
+  await compilaRegistrazioneNeighbor(app);
+  await inviaRegistrazione(app);
+
+  expect(app.querySelector('form')).not.toBeNull();
+  expect(app.querySelector('[role="alert"]')?.textContent.trim()).not.toBe('');
+  expect(app.querySelector('nav')).toBeNull();
+  expect(autenticazione.effettuaLogin).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['dati non validi', Object.assign(new Error('Dati non validi'), { status: 400 })],
+  ['errore di rete', new TypeError('Connessione non disponibile')],
+  ['errore generico', new Error('Errore sintetico')],
+])(
+  'mostra un errore accessibile se la registrazione Neighbor fallisce per %s',
+  async (_caso, errore) => {
+    neighborService.registraNeighbor.mockRejectedValueOnce(errore);
+
+    const app = await renderApp();
+    await apriLogin(app);
+    await cliccaAzione(app, /registrati come neighbor/i);
+    await compilaRegistrazioneNeighbor(app);
+    await inviaRegistrazione(app);
+
+    expect(neighborService.registraNeighbor).toHaveBeenCalledOnce();
+    expect(app.querySelector('form')).not.toBeNull();
+    expect(app.querySelector('[role="alert"]')?.textContent.trim()).not.toBe('');
+    expect(app.querySelector('nav')).toBeNull();
+    expect(autenticazione.effettuaLogin).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  },
+);
 
 it.each([
   ['email duplicata', Object.assign(new Error('Duplicata'), { status: 409 })],
