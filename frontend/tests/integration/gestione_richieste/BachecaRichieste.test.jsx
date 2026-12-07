@@ -23,7 +23,8 @@ const richiestaDisponibile = {
 };
 
 const richiestaAssegnata = {
-  ...richiestaDisponibile,
+  idRichiesta: richiestaDisponibile.idRichiesta,
+  codiceRichiesta: richiestaDisponibile.codiceRichiesta,
   stato: 'ACCETTATA',
 };
 
