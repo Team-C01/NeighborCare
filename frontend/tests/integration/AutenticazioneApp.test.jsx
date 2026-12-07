@@ -202,19 +202,23 @@ async function inviaRegistrazione(app) {
     const neighborChiamato =
       neighborService.registraNeighbor.mock.calls.length > 0;
     const modulo = app.querySelector('form');
+    const moduloLogin = app.querySelector('form.modulo-login');
     const erroreAccessibile = app.querySelector('[role="alert"]');
     const testoErrore = erroreAccessibile?.textContent.trim();
     const campoInvalido = app.querySelector('[aria-invalid="true"]');
     const beneficiarioCompletato = beneficiarioChiamato
       && app.querySelector('nav[aria-label="Navigazione Beneficiario"]');
-    const avvisoNeighbor = app.querySelector('[role="alert"], [role="status"]');
+    const avvisoNeighbor = app.querySelector(
+      'form.modulo-login [role="status"]',
+    );
     const neighborCompletato = neighborChiamato
-      && !modulo
-      && app.querySelector('label[for="email"]')
-      && /registrazion.*success|success.*registrazion/i.test(
+      && app.querySelector('h1#titolo-login')
+      && moduloLogin
+      && !app.querySelector('form.modulo-registrazione')
+      && /registrazione\s+completata/i.test(
         avvisoNeighbor?.textContent ?? '',
       )
-      && /verifica/i.test(avvisoNeighbor?.textContent ?? '');
+      && /in attesa.*verifica/i.test(avvisoNeighbor?.textContent ?? '');
     const erroreServizio = (beneficiarioChiamato || neighborChiamato)
       && modulo
       && testoErrore;
@@ -490,14 +494,15 @@ it('riporta al login dopo la registrazione Neighbor senza creare una sessione', 
   await inviaRegistrazione(app);
 
   expect(neighborService.registraNeighbor).toHaveBeenCalledOnce();
-  expect(app.querySelector('label[for="email"]')?.textContent).toBe('Email');
-  expect(app.querySelector('label[for="password"]')?.textContent).toBe('Password');
+  expect(app.querySelector('h1#titolo-login')).not.toBeNull();
+  expect(app.querySelector('form.modulo-login')).not.toBeNull();
+  expect(app.querySelector('form.modulo-registrazione')).toBeNull();
   expect(app.querySelector('nav')).toBeNull();
-  expect(app.querySelector('[role="alert"], [role="status"]')?.textContent).toMatch(
-    /registrazion.*success|success.*registrazion/i,
+  expect(app.querySelector('form.modulo-login [role="status"]')?.textContent).toMatch(
+    /registrazione\s+completata/i,
   );
-  expect(app.querySelector('[role="alert"], [role="status"]')?.textContent).toMatch(
-    /verifica/i,
+  expect(app.querySelector('form.modulo-login [role="status"]')?.textContent).toMatch(
+    /in attesa.*verifica/i,
   );
   expect(autenticazione.effettuaLogin).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
