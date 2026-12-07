@@ -28,6 +28,41 @@ const datiBase = {
   password: 'Sicura-2026!',
 };
 
+function creaPdf(dimensione) {
+  const intestazione = '%PDF-1.4\n';
+  const oggettoCatalogo = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+  const oggettoPagine = '2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n';
+  const oggetti = intestazione + oggettoCatalogo + oggettoPagine;
+  const offsetCatalogo = intestazione.length;
+  const offsetPagine = offsetCatalogo + oggettoCatalogo.length;
+
+  function creaCoda(offsetXref) {
+    return `xref\n0 3\n0000000000 65535 f \n${
+      String(offsetCatalogo).padStart(10, '0')
+    } 00000 n \n${
+      String(offsetPagine).padStart(10, '0')
+    } 00000 n \ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n${offsetXref}\n%%EOF\n`;
+  }
+
+  let padding = 0;
+  let coda = creaCoda(oggetti.length);
+  if (dimensione !== undefined) {
+    padding = dimensione - oggetti.length - coda.length;
+    for (let tentativo = 0; tentativo < 3; tentativo += 1) {
+      coda = creaCoda(oggetti.length + padding);
+      const paddingAggiornato = dimensione - oggetti.length - coda.length;
+      if (paddingAggiornato === padding) break;
+      padding = paddingAggiornato;
+    }
+  }
+
+  return new File(
+    [oggetti, ' '.repeat(padding), coda],
+    'documento.pdf',
+    { type: 'application/pdf' },
+  );
+}
+
 function impostaValore(elemento, valore) {
   const prototipo = elemento instanceof HTMLSelectElement
     ? HTMLSelectElement.prototype
@@ -92,12 +127,17 @@ async function impostaDocumento(tipo, codice) {
   });
 }
 
-async function impostaFile(file) {
+async function impostaFile(fileOrFiles) {
   const input = container.querySelector('#immagine-documento-neighbor');
+  const files = Array.isArray(fileOrFiles)
+    ? fileOrFiles
+    : fileOrFiles
+      ? [fileOrFiles]
+      : [];
   await act(async () => {
     Object.defineProperty(input, 'files', {
       configurable: true,
-      value: file ? [file] : [],
+      value: files,
     });
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
@@ -141,13 +181,11 @@ afterEach(async () => {
 it.each([
   ["Carta d'Identità Elettronica", 'AB12345CD'],
   ["Carta d'Identità Cartacea", 'AB1234567'],
+  ["Carta d'Identità Cartacea", '1234567AB'],
   ['Patente di Guida', 'AB1234567C'],
 ])('inoltra i dati validi per %s con un PDF di 5 MB', async (tipo, codice) => {
-  const documento = new File(
-    [new Uint8Array(5 * 1024 * 1024)],
-    'documento.pdf',
-    { type: 'application/pdf' },
-  );
+  const documento = creaPdf(5 * 1024 * 1024);
+  expect(documento.size).toBe(5 * 1024 * 1024);
   await renderPagina();
   await compilaDati();
   await selezionaComunita();
@@ -176,9 +214,7 @@ it.each([
   await compilaDati();
   await selezionaComunita();
   await impostaDocumento(tipo, codice);
-  await impostaFile(
-    new File(['%PDF-1.7'], 'documento.pdf', { type: 'application/pdf' }),
-  );
+  await impostaFile(creaPdf());
   await inviaModulo();
 
   expect(
@@ -188,15 +224,18 @@ it.each([
 });
 
 it.each([
-  ['file oltre 5 MB', new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'documento.pdf', { type: 'application/pdf' })],
+  ['file oltre 5 MB', null],
   ['file non PDF', new File(['contenuto'], 'documento.txt', { type: 'text/plain' })],
   ['file assente', null],
 ])('rifiuta un %s', async (_caso, documento) => {
+  const file = _caso === 'file oltre 5 MB'
+    ? creaPdf(5 * 1024 * 1024 + 1)
+    : documento;
   await renderPagina();
   await compilaDati();
   await selezionaComunita();
   await impostaDocumento('Patente di Guida', 'AB1234567C');
-  await impostaFile(documento);
+  await impostaFile(file);
   await inviaModulo();
 
   expect(
@@ -210,9 +249,7 @@ it('non inoltra i dati quando il Codice Documento è vuoto', async () => {
   await compilaDati();
   await selezionaComunita();
   await impostaDocumento("Carta d'Identità Elettronica", '');
-  await impostaFile(
-    new File(['%PDF-1.7'], 'documento.pdf', { type: 'application/pdf' }),
-  );
+  await impostaFile(creaPdf());
   await inviaModulo();
 
   expect(
@@ -226,7 +263,20 @@ it('limita il selettore del documento a un solo file PDF', async () => {
 
   const file = container.querySelector('#immagine-documento-neighbor');
   expect(file.multiple).toBe(false);
+  expect(file.required).toBe(true);
+  expect(file.labels.length).toBeGreaterThan(0);
   expect(file.accept).toBe('application/pdf,.pdf');
+});
+
+it('rifiuta più file anche se il browser consente di impostarli nel test', async () => {
+  await renderPagina();
+  await compilaDati();
+  await selezionaComunita();
+  await impostaDocumento('Patente di Guida', 'AB1234567C');
+  await impostaFile([creaPdf(), creaPdf()]);
+  await inviaModulo();
+
+  expect(onRegistrazione).not.toHaveBeenCalled();
 });
 
 it('accetta la data minima di nascita ammessa', async () => {
@@ -235,9 +285,7 @@ it('accetta la data minima di nascita ammessa', async () => {
   await compilaDati({ ...datiBase, dataNascita });
   await selezionaComunita();
   await impostaDocumento('Patente di Guida', 'AB1234567C');
-  await impostaFile(
-    new File(['%PDF-1.7'], 'documento.pdf', { type: 'application/pdf' }),
-  );
+  await impostaFile(creaPdf());
   await inviaModulo();
 
   expect(onRegistrazione).toHaveBeenCalledOnce();
@@ -252,9 +300,7 @@ it('accetta la data massima che garantisce diciotto anni', async () => {
   await compilaDati({ ...datiBase, dataNascita });
   await selezionaComunita();
   await impostaDocumento('Patente di Guida', 'AB1234567C');
-  await impostaFile(
-    new File(['%PDF-1.7'], 'documento.pdf', { type: 'application/pdf' }),
-  );
+  await impostaFile(creaPdf());
   await inviaModulo();
 
   expect(onRegistrazione).toHaveBeenCalledOnce();
@@ -268,9 +314,7 @@ it('rifiuta una data di nascita precedente al minimo ammesso', async () => {
   await compilaDati({ ...datiBase, dataNascita: '1899-12-31' });
   await selezionaComunita();
   await impostaDocumento('Patente di Guida', 'AB1234567C');
-  await impostaFile(
-    new File(['%PDF-1.7'], 'documento.pdf', { type: 'application/pdf' }),
-  );
+  await impostaFile(creaPdf());
   await inviaModulo();
 
   expect(
@@ -291,9 +335,7 @@ it('rifiuta una data che non garantisce ancora diciotto anni', async () => {
   await compilaDati({ ...datiBase, dataNascita });
   await selezionaComunita();
   await impostaDocumento('Patente di Guida', 'AB1234567C');
-  await impostaFile(
-    new File(['%PDF-1.7'], 'documento.pdf', { type: 'application/pdf' }),
-  );
+  await impostaFile(creaPdf());
   await inviaModulo();
 
   expect(
