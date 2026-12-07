@@ -1,6 +1,7 @@
 package it.unisa.neighborcare.unit.gestione_richieste;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,6 +45,7 @@ import it.unisa.neighborcare.sottosistemi.gestione_notifiche.service.NotificaSer
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.dto.DatiRichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAService;
 import it.unisa.neighborcare.sottosistemi.gestione_servizi_esterni.service.IAServiceNonDisponibileException;
+import it.unisa.neighborcare.sottosistemi.gestione_richieste.controller.RichiestaDTO;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.LimiteRichiesteRaggiuntoException;
 import it.unisa.neighborcare.sottosistemi.gestione_richieste.service.RichiestaService;
 import it.unisa.neighborcare.sottosistemi.gestione_utenti.service.UtenteAutenticato;
@@ -157,6 +159,33 @@ class RichiestaServiceTest {
         assertEquals(richiesta.getCodiceRichiesta(), creata.getCodiceRichiesta());
         verify(beneficiarioDAO).trovaPerIdUtente(ID_UTENTE);
         verify(richiestaDAO).prossimoIdRichiesta();
+    }
+
+    @Test
+    void accettaFasceInvertiteQuandoLaDataDiRitiroEPrecedenteAllaConsegna() {
+        LocalDate dataRitiro = LocalDate.now().plusDays(30);
+        LocalDate dataConsegna = dataRitiro.plusDays(1);
+        when(richiestaDAO.prossimoIdRichiesta()).thenReturn(100);
+        when(richiestaDAO.crea(any(Richiesta.class))).thenReturn(1);
+
+        Richiesta creata = richiestaService.creaRichiesta(
+            dati(
+                "Ritiro spesa",
+                "Ritiro di una spesa già preparata",
+                "Via Roma 20, Salerno",
+                "Via Verdi 15, Salerno",
+                dataRitiro.format(DATA),
+                dataConsegna.format(DATA),
+                "10:00 - 11:00",
+                "9:00 - 10:00"
+            ),
+            authentication
+        );
+
+        assertEquals(StatoRichiesta.IN_ATTESA, creata.getStato());
+        assertEquals(dataRitiro.atTime(10, 0), creata.getInizioFasciaRitiro());
+        assertEquals(dataConsegna.atTime(9, 0), creata.getInizioFasciaConsegna());
+        verify(richiestaDAO).crea(any(Richiesta.class));
     }
 
     @Test
@@ -324,12 +353,41 @@ class RichiestaServiceTest {
 
     @Test
     void restituisceRichiesteDelBeneficiarioAutenticato() {
-        Richiesta richiesta = new Richiesta();
-        richiesta.setIdBeneficiario(ID_UTENTE);
-        when(richiestaDAO.trovaPerBeneficiario(ID_UTENTE)).thenReturn(List.of(richiesta));
+        int idNeighbor = 84;
+        Richiesta assegnata = new Richiesta();
+        assegnata.setIdRichiesta(1);
+        assegnata.setCodiceRichiesta("REQ-23052027-0099");
+        assegnata.setTipologiaCommissione("Ritiro spesa");
+        assegnata.setDescrizione("Ritiro di una spesa già preparata");
+        assegnata.setLuogoRitiro("Via Roma 20, Salerno");
+        assegnata.setLuogoConsegna("Via Verdi 15, Salerno");
+        assegnata.setIdBeneficiario(ID_UTENTE);
+        assegnata.setIdNeighbor(idNeighbor);
+        assegnata.setStato(StatoRichiesta.ACCETTATA);
+        Richiesta nonAssegnata = new Richiesta();
+        nonAssegnata.setIdRichiesta(2);
+        nonAssegnata.setCodiceRichiesta("REQ-24052027-0100");
+        nonAssegnata.setIdBeneficiario(ID_UTENTE);
+        nonAssegnata.setStato(StatoRichiesta.IN_ATTESA);
 
-        assertEquals(List.of(richiesta), richiestaService.ottieniRichiesteBeneficiario(authentication));
+        Neighbor neighbor = new Neighbor();
+        neighbor.setIdUtente(idNeighbor);
+        neighbor.setNome("Luca");
+        neighbor.setCognome("Bianchi");
+        when(neighborDAO.trovaPerIdUtente(idNeighbor)).thenReturn(Optional.of(neighbor));
+        when(richiestaDAO.trovaPerBeneficiario(ID_UTENTE))
+            .thenReturn(List.of(assegnata, nonAssegnata));
+
+        List<RichiestaDTO> richieste = richiestaService.ottieniRichiesteBeneficiario(authentication);
+
+        assertEquals(2, richieste.size());
+        assertEquals("Luca", richieste.get(0).nomeNeighbor());
+        assertEquals("Bianchi", richieste.get(0).cognomeNeighbor());
+        assertEquals(StatoRichiesta.ACCETTATA.name(), richieste.get(0).stato());
+        assertNull(richieste.get(1).nomeNeighbor());
+        assertNull(richieste.get(1).cognomeNeighbor());
         verify(richiestaDAO).trovaPerBeneficiario(ID_UTENTE);
+        verify(neighborDAO).trovaPerIdUtente(idNeighbor);
     }
 
     @Test
