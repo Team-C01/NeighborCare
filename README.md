@@ -32,27 +32,25 @@ Il progetto ha preso vita grazie ai corsi **IS** e **GPS** e contiene il Require
 
 Il sistema separa presentazione, logica applicativa, persistenza. Docker Compose organizza le componenti all'interno di un container.
 
-``` mermaid
+## Architettura
+
+```mermaid
 flowchart LR
-    U["Browser"]
+    U[Browser]
 
-    subgraph D["Docker Compose · rete neighborcare"]
-        direction LR
+    subgraph Docker_Compose [Docker Compose - rete interna]
+        F[Frontend - React - Vite]
+        B[Backend - Spring Boot - Java 25]
+        P[(PostgreSQL)]
 
-        F["Frontend<br/>React 19 · Vite 7<br/>Porta 5173"]
-
-        B["Backend<br/>Spring Boot · Java 25<br/>REST API · Porta 8080"]
-
-        P[("PostgreSQL 19<br/>Porta 5432<br/>Volume persistente")]
-
-        F -->|"/api · Proxy Vite"| B
-        B -->|"JDBC"| P
+        F -->|HTTP API| B
+        B -->|JDBC| P
     end
 
-    AI["Google Gemini API<br/>Servizio AI esterno"]
+    AI[Google Gemini API - servizio esterno]
 
-    U -->|"HTTP · localhost:5173"| F
-    B -.->|"API HTTP/JSON"| AI
+    U -->|HTTP - porta 5173| F
+    B -.->|HTTP JSON| AI
 ```
 
 | **Componente**|**Tecnologie**|
