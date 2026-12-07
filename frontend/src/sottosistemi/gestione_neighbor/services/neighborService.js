@@ -2,6 +2,17 @@ import { inviaRichiestaApi } from '../../../services/apiClient.js';
 
 const PERCORSO = '/coordinatore/neighbors';
 
+export function registraNeighbor(dati) {
+  const body = new FormData();
+  for (const [nome, valore] of Object.entries(dati)) {
+    body.append(nome, valore);
+  }
+  return inviaRichiestaApi('/auth/registrazione', {
+    method: 'POST',
+    body,
+  });
+}
+
 export function ottieniNeighborsInAttesa() {
   return inviaRichiestaApi(`${PERCORSO}/in-attesa`);
 }

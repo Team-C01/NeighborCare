@@ -3,6 +3,8 @@ import DashboardRuolo from './components/DashboardRuolo.jsx';
 import PresentazioneRuoli from './components/PresentazioneRuoli';
 import LoginPage from './sottosistemi/gestione_utenti/pages/LoginPage.jsx';
 import RegistrazioneBeneficiarioPage from './sottosistemi/gestione_utenti/pages/RegistrazioneBeneficiarioPage.jsx';
+import RegistrazioneNeighborPage from './sottosistemi/gestione_neighbor/pages/RegistrazioneNeighborPage.jsx';
+import { registraNeighbor } from './sottosistemi/gestione_neighbor/services/neighborService.js';
 import {
   effettuaLogin,
   effettuaLogout,
@@ -17,7 +19,9 @@ function App() {
   const [identita, setIdentita] = useState(null);
   const [mostraLogin, setMostraLogin] = useState(false);
   const [mostraRegistrazione, setMostraRegistrazione] = useState(false);
+  const [mostraRegistrazioneNeighbor, setMostraRegistrazioneNeighbor] = useState(false);
   const [errore, setErrore] = useState('');
+  const [messaggioSuccesso, setMessaggioSuccesso] = useState('');
   const [logoutInCorso, setLogoutInCorso] = useState(false);
 
   const aggiornaIdentita = useCallback((nuovaIdentita) => {
@@ -78,6 +82,7 @@ function App() {
   }, [aggiornaIdentita]);
 
   async function gestisciLogin(credenziali) {
+    setMessaggioSuccesso('');
     try {
       const utente = await effettuaLogin(credenziali);
       aggiornaIdentita(utente);
@@ -107,6 +112,28 @@ function App() {
         setErrore('Questo indirizzo email è già registrato.');
       } else if (erroreRegistrazione?.status === 400) {
         setErrore('I dati non sono validi. Controlla i campi e la comunità selezionata.');
+      } else if (erroreRegistrazione instanceof TypeError) {
+        setErrore('Errore di rete durante la registrazione. Controlla la connessione e riprova.');
+      } else {
+        setErrore('Registrazione non riuscita. Riprova tra poco.');
+      }
+    }
+  }
+
+  async function gestisciRegistrazioneNeighbor(dati) {
+    setErrore('');
+    try {
+      await registraNeighbor(dati);
+      setMostraRegistrazioneNeighbor(false);
+      setMostraLogin(true);
+      setMessaggioSuccesso(
+        'Registrazione completata. Il profilo Neighbor è in attesa della verifica del Coordinatore.',
+      );
+    } catch (erroreRegistrazione) {
+      if (erroreRegistrazione?.status === 409) {
+        setErrore('Questo indirizzo email è già registrato.');
+      } else if (erroreRegistrazione?.status === 400 || erroreRegistrazione?.status === 413) {
+        setErrore('I dati o il documento non sono validi. Controlla i campi e il PDF selezionato.');
       } else if (erroreRegistrazione instanceof TypeError) {
         setErrore('Errore di rete durante la registrazione. Controlla la connessione e riprova.');
       } else {
@@ -150,12 +177,35 @@ function App() {
         onLogin={gestisciLogin}
         onRegister={() => {
           setErrore('');
+          setMessaggioSuccesso('');
           setMostraLogin(false);
           setMostraRegistrazione(true);
+        }}
+        onRegisterNeighbor={() => {
+          setErrore('');
+          setMessaggioSuccesso('');
+          setMostraLogin(false);
+          setMostraRegistrazioneNeighbor(true);
         }}
         onBack={() => {
           setMostraLogin(false);
           setErrore('');
+        }}
+        errore={errore}
+        messaggioSuccesso={messaggioSuccesso}
+      />
+    );
+  }
+
+  if (mostraRegistrazioneNeighbor) {
+    return (
+      <RegistrazioneNeighborPage
+        onRegistrazione={gestisciRegistrazioneNeighbor}
+        onClearError={() => setErrore('')}
+        onLogin={() => {
+          setErrore('');
+          setMostraRegistrazioneNeighbor(false);
+          setMostraLogin(true);
         }}
         errore={errore}
       />

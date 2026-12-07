@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-function LoginPage({ onLogin, onBack, onRegister, errore }) {
+function LoginPage({ onLogin, onBack, onRegister, onRegisterNeighbor, errore, messaggioSuccesso }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [invioInCorso, setInvioInCorso] = useState(false);
@@ -25,6 +25,7 @@ function LoginPage({ onLogin, onBack, onRegister, errore }) {
         <h1 id="titolo-login">Accedi</h1>
         <p>Usa le credenziali del tuo account NeighborCare.</p>
         <form className="modulo-login" onSubmit={gestisciInvio}>
+          {messaggioSuccesso && <p role="status">{messaggioSuccesso}</p>}
           <label htmlFor="email">Email</label>
           <input
             id="email"
@@ -51,6 +52,9 @@ function LoginPage({ onLogin, onBack, onRegister, errore }) {
           </button>
           <button className="pulsante-secondario" type="button" onClick={onRegister}>
             Registrati come Beneficiario
+          </button>
+          <button className="pulsante-secondario" type="button" onClick={onRegisterNeighbor}>
+            Registrati come Neighbor
           </button>
         </form>
       </section>

@@ -27,9 +27,19 @@ public class NeighborDAOImpl implements NeighborDAO {
     @Transactional
     public int inserisci(Neighbor neighbor) {
         int idUtente = utenteRegistratoDAO.inserisci(neighbor);
+        neighbor.setIdUtente(idUtente);
+        inserisciConUtenteEsistente(neighbor);
+        return idUtente;
+    }
+
+    @Override
+    public void inserisciConUtenteEsistente(Neighbor neighbor) {
+        if (neighbor.getIdUtente() == null) {
+            throw new IllegalArgumentException("L'id utente del Neighbor è obbligatorio");
+        }
         jdbcTemplate.update(
             "INSERT INTO neighbor(id_utente, codice_neighbor, stato_neighbor, tipo_documento, codice_documento, immagine_documento, motivo_disattivazione, id_comunita) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            idUtente,
+            neighbor.getIdUtente(),
             neighbor.getCodiceNeighbor(),
             neighbor.getStatoNeighbor().name(),
             neighbor.getTipoDocumento(),
@@ -38,7 +48,6 @@ public class NeighborDAOImpl implements NeighborDAO {
             neighbor.getMotivoDisattivazione(),
             neighbor.getIdComunita()
         );
-        return idUtente;
     }
 
     @Override
