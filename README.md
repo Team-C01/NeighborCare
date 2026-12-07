@@ -32,36 +32,27 @@ Il progetto ha preso vita grazie ai corsi **IS** e **GPS** e contiene il Require
 
 Il sistema separa presentazione, logica applicativa, persistenza. Docker Compose organizza le componenti all'interno di un container.
 
-``` plantuml
-@startuml
-title Architettura NeighborCare
+``` mermaid
+flowchart LR
+    U["Browser"]
 
-left to right direction
+    subgraph D["Docker Compose · rete neighborcare"]
+        direction LR
 
-skinparam componentStyle rectangle
-skinparam shadowing false
-skinparam packageStyle rectangle
+        F["Frontend<br/>React 19 · Vite 7<br/>Porta 5173"]
 
-rectangle "Browser" as U
+        B["Backend<br/>Spring Boot · Java 25<br/>REST API · Porta 8080"]
 
-package "Docker Compose\nRete interna" {
+        P[("PostgreSQL 19<br/>Porta 5432<br/>Volume persistente")]
 
-    component "React SPA\nVite · Frontend\n:5173" as F
+        F -->|"/api · Proxy Vite"| B
+        B -->|"JDBC"| P
+    end
 
-    component "Spring Boot\nREST API · Java 25\n:8080" as B
+    AI["Google Gemini API<br/>Servizio AI esterno"]
 
-    database "PostgreSQL 19\nDatabase\n:5432\nVolume persistente" as P
-
-    F --> B : HTTP\n/api (proxy Vite)
-    B --> P : JDBC
-}
-
-cloud "IA API\nServizio esterno" as AI
-
-U --> F : HTTP :5173
-B ..> AI : HTTP / JSON
-
-@enduml
+    U -->|"HTTP · localhost:5173"| F
+    B -.->|"API HTTP/JSON"| AI
 ```
 
 | **Componente**|**Tecnologie**|
