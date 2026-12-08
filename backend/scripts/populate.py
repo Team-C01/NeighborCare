@@ -51,7 +51,7 @@ UTENTI_DEFAULT: tuple[UtenteFittizio, ...] = (
         codice="NEI-001",
         stato_neighbor="VERIFICATO",
         tipo_documento="Carta d'identita",
-        codice_documento="DOC-NEI-001",
+        codice_documento="DOC-NEI-001",Q
     ),
     UtenteFittizio(
         ruolo="NEIGHBOR",

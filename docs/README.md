@@ -1,54 +1,79 @@
 # Documentazione NeighborCare
 
-Percorsi allineati alla slide 68 del professore: `rad/uc/`, `sdd/`, `modelli/` e `test/`. Le sottocartelle `modelli/rad/` e `modelli/sdd/` distinguono l’origine dei diagrammi.
+La documentazione di NeighborCare raccoglie gli artefatti di analisi, progettazione e testing del sistema. È organizzata per documento di riferimento e fase del ciclo di sviluppo, mantenendo la tracciabilità tra requisiti, modelli progettuali e verifiche.
 
-I file con `XX`/`YY` e `modelli/sdd/class.puml` contengono **esempi inventati**, non modelli di NeighborCare. Il caso guida è “Invia un saluto”; il file dei livelli usa un esempio generico autonomo. La struttura distingue i tipi di diagramma presenti nei documenti; non li traspone. Il **Class Diagram per l'implementazione è quello ristrutturato dell'SDD**; il sorgente `modelli/sdd/class.puml` resta un esempio didattico, non una trasposizione approvata.
+I documenti RAD e SDD, adottati dal team come baseline progettuale, costituiscono i riferimenti ufficiali per lo sviluppo. Il DPD completa la documentazione descrivendo i design pattern adottati.
 
-| Artefatto | Qui va il file (esempio inventato) | Riferimento nel documento |
-| --- | --- | --- |
-| Caso d’uso | [rad/uc/UC_XX_YY.md](rad/uc/UC_XX_YY.md) | RAD §3.5 |
-| Use Case Diagram | [modelli/rad/UCD_XX.puml](modelli/rad/UCD_XX.puml) | RAD pp. 48–51, UCD_01…05 |
-| Sequence Diagram | [modelli/rad/SQ_XX_YY.puml](modelli/rad/SQ_XX_YY.puml) | RAD §3.7, pp. 67–69 |
-| Statechart | [modelli/rad/ST_XX_YY.puml](modelli/rad/ST_XX_YY.puml) | RAD §3.8, pp. 70–71 |
-| Activity sistema attuale | [Solo nel RAD, nessun esempio separato](rad/C01_RAD.pdf#page=8) | RAD §2.2, p. 8, AD_SA |
-| Activity sistema proposto | [modelli/rad/AD_XX_SistemaProposto.puml](modelli/rad/AD_XX_SistemaProposto.puml) | RAD §3.9, p. 72 |
-| Navigational Path | [modelli/rad/NP_XX_YY.puml](modelli/rad/NP_XX_YY.puml) | RAD §3.10, pp. 73–74, NP_C / NP_NB / NP_B |
-| Class Diagram ristrutturato | [modelli/sdd/class.puml](modelli/sdd/class.puml) | Sorgente esemplificativo; consultare il PDF SDD per il modello di progetto |
-| Dipendenze dei sottosistemi | [modelli/sdd/Sottosistemi_XX_YY.puml](modelli/sdd/Sottosistemi_XX_YY.puml) | SDD §3.2.1, p. 11 |
-| Architettura a livelli | [modelli/sdd/Livelli_XX_YY.puml](modelli/sdd/Livelli_XX_YY.puml) | SDD §3.2.2, p. 12 |
-| Deployment Diagram | [modelli/sdd/Deployment_XX_YY.puml](modelli/sdd/Deployment_XX_YY.puml) | SDD §3.3.1 (consultare il PDF originale) |
-| Category Partition | [test/CP_UC_XX.md](test/CP_UC_XX.md) | Artefatti di testing del team |
-| Test Frame | [test/TF_UC_XX.md](test/TF_UC_XX.md) | Artefatti di testing del team |
-| Design Patterns | [dpd/DPD.md](dpd/DPD.md) | DPD §2.1-2.4, pp. 7-15 |
-| Adapter | [modelli/dpd/adapter.puml](modelli/dpd/adapter.puml) | DPD §2.1, pp. 8 |
-| Facade | [modelli/dpd/facade.puml](modelli/dpd/facade.puml) | DPD §2.2, pp. 10 |
-| Singleton | [modelli/dpd/singleton.puml](modelli/dpd/singleton.puml) | DPD §2.3, pp. 12 |
-| Strategy | [modelli/dpd/strategy.puml](modelli/dpd/strategy.puml) | DPD §2.4, pp. 15 |
+## 1. Documenti di riferimento
 
-PDF originali: [RAD](rad/C01_RAD.pdf) e [SDD](sdd/C01_SDD.pdf), adottati come baseline definitiva dei PM: [decisione](../AGENTS.md). Non copiare pagine dei PDF in Markdown: citare la fonte e produrre file testuali separati soltanto quando verificati dal team. I mockup restano consultabili nel RAD §3.11, pp. 75–84: non sono sostituiti dai Navigational Path.
-
-## Come usare la struttura
-
-1. **Conservare gli esempi didattici senza sovrascriverli** e creare i veri artefatti in nuovi file con ID e nomi originali; `AD_XX_…`, `Sottosistemi_…`, `Livelli_…` e `Deployment_…` sono nomi didattici, non nuovi ID del progetto. Un file per ciascun diagramma; riportare versione, sezione, pagina e stato di approvazione della fonte.
-2. Collegare nell’UC sequence, Class Diagram SDD, stati, navigazione e test pertinenti. Nel sequence indicare l’UC di riferimento: i loro ID possono essere diversi. L’Activity attuale descrive il processo precedente; quello proposto descrive il processo da realizzare. I sottosistemi mostrano le dipendenze logiche, i livelli separano le responsabilità e il deployment colloca il software sui nodi di esecuzione.
-3. Nella Issue usare **Copy permalink** sui file GitHub. Esempio di riferimenti: `docs/rad/uc/UC_XX_YY.md`, `docs/modelli/rad/SQ_XX_YY.puml`, `docs/modelli/sdd/class.puml`, `docs/test/TF_UC_XX.md`; aggiungere gli altri diagrammi pertinenti. I file didattici non autorizzano implementazioni del progetto.
-4. Dopo approvazione aggiornare insieme codice, modelli e riferimenti. Non sovrascrivere i PDF originali: aggiungere le revisioni approvate. Le regole comuni sono in [AGENTS.md](../AGENTS.md).
-
-## Esempio didattico di Issue documentale
-
-> Gli artefatti seguenti sono esempi inventati: non rappresentano requisiti reali di NeighborCare e non autorizzano a implementare la funzione del saluto.
-
-**Issue di collaudo:** [#4 — Aggiungere un esempio di Issue documentale al README](https://github.com/Team-C01/NeighborCare/issues/4).
-
-**Obiettivo:** mostrare come collegare una Issue agli artefatti dell’esempio “Invia un saluto”. **UC/requisiti reali: N/A**, attività esclusivamente documentale.
-
-| Riferimento da indicare nella Issue | File da consultare |
+| Documento | Descrizione |
 | --- | --- |
-| Caso d’uso UC_XX | [UC_XX_YY.md](rad/uc/UC_XX_YY.md) |
-| Sequence Diagram SQ_XX | [SQ_XX_YY.puml](modelli/rad/SQ_XX_YY.puml) |
-| Class Diagram ristrutturato SDD | [class.puml](modelli/sdd/class.puml) |
-| Test Frame dell’UC | [TF_UC_XX.md](test/TF_UC_XX.md) |
+| [RAD — Requirements Analysis Document](rad/C01_RAD.pdf) | Analisi dei requisiti funzionali e non funzionali, attori, casi d'uso, scenari, interazioni e mockup dell'interfaccia. |
+| [SDD — Software Design Document](sdd/C01_SDD.pdf) | Progettazione architetturale, Three-Tier, sottosistemi, dipendenze, componenti, persistenza, deployment e Class Diagram ristrutturato. |
+| [DPD — Design Pattern Document](dpd/DPD.md) | Documentazione dei pattern Adapter, Facade, Singleton e Strategy, con motivazioni progettuali e riferimenti alle classi coinvolte. |
 
-**Verifica prevista:** controllare che i file esistano e che i collegamenti siano corretti. I Test Frame sono citati per mostrare la tracciabilità; i test applicativi sono N/A per questa attività documentale.
+## 2. Analisi dei requisiti — RAD
 
-Questi link relativi funzionano dal README. Nel corpo di una Issue incollare i corrispondenti URL GitHub o permalink, indicando versione e stato didattico degli artefatti.
+La documentazione di analisi descrive il comportamento atteso del sistema e le interazioni tra attori e applicazione.
+
+| Artefatto | Contenuto |
+| --- | --- |
+| [Casi d'uso](rad/uc/) | Specifiche dei casi d'uso, attori coinvolti, precondizioni, flussi principali, alternative e postcondizioni. |
+| [Modelli UML di analisi](modelli/rad/) | Diagrammi di Use Case, Sequence, Statechart, Activity e Navigational Path, a supporto della descrizione dei requisiti. |
+
+Per i riferimenti completi ai requisiti, agli scenari e ai mockup consultare il [RAD](rad/C01_RAD.pdf).
+
+## 3. Progettazione architetturale — SDD
+
+La documentazione di progettazione descrive la struttura interna del sistema, la suddivisione delle responsabilità e le modalità di interazione tra i componenti.
+
+| Artefatto | Contenuto |
+| --- | --- |
+| [Modelli UML di progettazione](modelli/sdd/) | Diagrammi delle dipendenze tra sottosistemi, architettura a livelli e deployment. |
+| Class Diagram ristrutturato | Modello delle classi e delle relazioni da utilizzare come riferimento per l'implementazione, disponibile nell'SDD. |
+
+Il Class Diagram ristrutturato dell'SDD costituisce il riferimento per le entità e le relazioni da implementare. Per i dettagli architetturali consultare il [SDD](sdd/C01_SDD.pdf).
+
+## 4. Design Pattern — DPD
+
+Il Design Pattern Document descrive le soluzioni progettuali adottate per organizzare e rendere estendibili i componenti applicativi.
+
+| Pattern | Diagramma UML |
+| --- | --- |
+| Adapter | [adapter.puml](modelli/dpd/adapter.puml) |
+| Facade | [facade.puml](modelli/dpd/facade.puml) |
+| Singleton | [singleton.puml](modelli/dpd/singleton.puml) |
+| Strategy | [strategy.puml](modelli/dpd/strategy.puml) |
+
+Per motivazioni, applicazioni e riferimenti progettuali consultare il [DPD](dpd/DPD.md).
+
+## 5. Testing
+
+La documentazione di testing supporta la progettazione delle verifiche e la tracciabilità tra requisiti e risultati attesi.
+
+| Artefatto | Contenuto |
+| --- | --- |
+| [Category Partition](test/) | Progettazione dei test attraverso categorie, scelte e vincoli sugli input. |
+| [Test Frame](test/) | Definizione delle condizioni di esecuzione, degli input e dei risultati attesi per i casi di test. |
+
+I documenti di testing devono mantenere il collegamento con i casi d'uso e i requisiti verificati.
+
+## 6. Guide operative e convenzioni
+
+| Documento | Contenuto |
+| --- | --- |
+| [Workflow di sviluppo](agentic-workflow-iterazioni.md) | Organizzazione delle fasi di pianificazione, implementazione, testing e revisione, gestione delle Issue e Pull Request. |
+| [Convenzioni di progetto](../AGENTS.md) | Architettura di riferimento, stack tecnologico, organizzazione dei sottosistemi, convenzioni di naming e regole operative. |
+| [README principale](../README.md) | Presentazione del progetto, tecnologie utilizzate, configurazione e istruzioni di avvio. |
+
+## 7. Manutenzione e tracciabilità
+
+La documentazione deve evolvere coerentemente con il sistema e con le decisioni approvate dal team.
+
+- **Coerenza con le fonti:** ogni artefatto progettuale deve rispettare requisiti, identificativi e contratti definiti nei documenti ufficiali.
+- **Tracciabilità:** collegare i casi d'uso ai rispettivi Sequence Diagram, Class Diagram, modelli architetturali e artefatti di testing.
+- **Aggiornamento:** le modifiche a codice, modelli e documentazione devono essere coordinate e sottoposte a revisione.
+- **Versionamento:** utilizzare file versionati e permalink GitHub nelle Issue e nelle Pull Request per identificare gli artefatti interessati.
+- **Baseline:** le revisioni dei documenti RAD e SDD devono essere concordate e approvate dal team, preservando la versione ufficiale adottata.
+
+Le convenzioni architetturali e le responsabilità operative sono definite in [AGENTS.md](../AGENTS.md).
