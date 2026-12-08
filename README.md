@@ -4,6 +4,12 @@
 
 Progetto universitario di Ingegneria del Software (**IS**) e Gestione dei Progetti Software (**GPS**), Università di Salerno.
 
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Team-C01_NeighborCare&metric=alert_status)](https://sonarcloud.io/project/overview?id=Team-C01_NeighborCare)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Team-C01_NeighborCare&metric=coverage)](https://sonarcloud.io/project/overview?id=Team-C01_NeighborCare)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=Team-C01_NeighborCare&metric=reliability_rating)](https://sonarcloud.io/project/overview?id=Team-C01_NeighborCare)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=Team-C01_NeighborCare&metric=security_rating)](https://sonarcloud.io/project/overview?id=Team-C01_NeighborCare)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=Team-C01_NeighborCare&metric=sqale_rating)](https://sonarcloud.io/project/overview?id=Team-C01_NeighborCare)
+
 <p style="text-align: center; align-content: center">
 <a href="#Funzionalità">Funzionalità</a> |
 <a href="#Architettura">Architettura</a> |
@@ -145,6 +151,6 @@ Importare la repository pubblica in SonarQube Cloud e scegliere un piano gratuit
 
 Disattivare Automatic Analysis nel progetto Sonar per evitare doppie analisi. La CI analizza Java e React su main e sulle PR interne verso main; senza le variabili il controllo viene saltato.
 
-La prima analisi deve stabilire la baseline di main. Sonar riporta il Quality Gate nel proprio dashboard: rimane consultivo (non è un check obbligatorio).
+La prima analisi deve stabilire la baseline di main. Sonar riporta il Quality Gate nella [dashboard di NeighborCare](https://sonarcloud.io/project/overview?id=Team-C01_NeighborCare): rimane consultivo (non è un check obbligatorio). I badge del README mostrano le metriche complessive del progetto sull'ultima analisi del branch principale; la coverage sul nuovo codice delle singole PR è una misura distinta.
 
 La CI produce JaCoCo XML per Java e LCOV tramite Vitest V8 per React, e Sonar li importa; la soglia del Quality Gate non viene abbassata. Il report JUnit contiene gli esiti, non la copertura del codice.
